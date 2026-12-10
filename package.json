@@ -1,0 +1,11 @@
+{
+  "name": "karabinder",
+  "description": "A visual keymap editor for Karabiner-Elements",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node check.mjs"
+  }
+}

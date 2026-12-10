@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<title>Karabinder</title>
+<link rel="stylesheet" href="/style.css">
+<script>/* The menu bar app opens this page with ?app=1: its toolbar then sits in the window's title bar. */
+if (new URLSearchParams(location.search).has('app')) document.documentElement.classList.add('in-app')</script>
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand">
+    <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM6.5 10h1M10 10h1M13.5 10h1M17 10h.5M7 14h10"/></svg></span>
+    <span>Karabinder</span>
+  </div>
+  <div class="toolbar-center">
+    <label class="popup" title="The Karabiner profile you are editing"><span class="popup-label">Profile</span><select id="profile"></select></label>
+    <label class="popup" title="Which keyboard these mappings apply to"><span class="popup-label">Keyboard</span><select id="scope"></select></label>
+  </div>
+  <div class="app-bar" id="app-bar" role="group" aria-label="Which app these mappings apply to"></div>
+  <form class="app-pop profile-pop" id="profile-pop" hidden>
+    <strong>New profile</strong>
+    <input class="field" id="profile-name" placeholder="Name, e.g. Coding" autocomplete="off" required>
+    <span class="pane-hint">Starts empty, with the same keyboard settings as your active profile</span>
+    <div class="pop-actions"><button class="btn quiet" type="button" data-profile-cancel>Cancel</button><button class="btn btn-primary">Create</button></div>
+  </form>
+  <div class="app-pop" id="app-pop" hidden>
+    <input class="field search" id="pop-search" type="search" placeholder="Mappings for which app?" autocomplete="off">
+    <div class="app-grid" id="pop-grid"></div>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="stage-bar" id="stage-bar"><div class="colour-key" id="colour-key"></div><div class="recipe" id="recipe" aria-live="polite"></div></div>
+    <div class="frame" id="frame">
+      <div class="chassis"><div class="cq"><div class="keys" id="kb" role="group" aria-label="Keyboard"></div></div></div>
+      <div class="frame-label" id="frame-label" aria-live="polite"></div>
+    </div>
+    <div class="stage-hint" id="stage-hint" aria-live="polite"></div>
+    <div class="stage-actions" id="stage-actions"></div>
+  </section>
+  <section class="panel" id="panel"></section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Your mappings">
+  <button class="sheet-grab" id="drawer-grab" aria-label="Close"></button>
+  <div class="drawer-head"><strong>Mappings</strong><button class="close" id="drawer-close" aria-label="Close">×</button></div>
+  <div class="drawer-body">
+    <div class="group" id="list"></div>
+    <details class="advanced">
+      <summary id="adv-summary">Advanced rules</summary>
+      <p class="caption">Made in Karabiner-Elements. Their combos show on the keyboard; edit the rules themselves in Karabiner.</p>
+      <ul id="others"></ul>
+    </details>
+  </div>
+</aside>
+
+<div id="toast" class="toast" role="status"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

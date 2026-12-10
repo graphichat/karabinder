@@ -1,0 +1,431 @@
+:root {
+  color-scheme: light dark;
+  --accent: #007aff;
+  --accent-soft: rgb(0 122 255 / .12);
+  --danger: #ff3b30;
+  --theirs: #5e5ce6;
+  --bind: #00c2cc;           /* Configure, stage 1: what you type */
+  --bind-ink: #062b2e;
+  --target: #f0973a;         /* Configure, stage 2: what it does */
+  --target-ink: #2e1a05;
+  --window: #f5f5f7;
+  --group: #ffffff;
+  --hairline: rgb(0 0 0 / .08);
+  --label: rgb(0 0 0 / .88);
+  --secondary: rgb(0 0 0 / .5);
+  --tertiary: rgb(0 0 0 / .28);
+  --fill: rgb(0 0 0 / .05);
+  --fill-strong: rgb(0 0 0 / .09);
+  --toolbar: rgb(246 246 248 / .78);
+  --material: rgb(250 250 252 / .86);
+  --chassis-top: #e6e7ea;
+  --chassis-bottom: #d2d4d8;
+  --chassis-edge: rgb(255 255 255 / .9);
+  --cap-top: #ffffff;
+  --cap-bottom: #f6f6f7;
+  --cap-text: #2c2c2e;
+  --cap-shadow: 0 0 0 .5px rgb(0 0 0 / .16), 0 1px 0 .5px rgb(0 0 0 / .14), 0 2px 4px rgb(0 0 0 / .06);
+  --shadow-lg: 0 1px 2px rgb(0 0 0 / .08), 0 24px 48px -20px rgb(0 0 0 / .28);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #0a84ff;
+    --accent-soft: rgb(10 132 255 / .2);
+    --danger: #ff453a;
+    --theirs: #7d7aff;
+    --target: #e8923a;
+    --window: #1c1c1e;
+    --group: #2a2a2d;
+    --hairline: rgb(255 255 255 / .08);
+    --label: rgb(255 255 255 / .9);
+    --secondary: rgb(255 255 255 / .55);
+    --tertiary: rgb(255 255 255 / .28);
+    --fill: rgb(255 255 255 / .06);
+    --fill-strong: rgb(255 255 255 / .11);
+    --toolbar: rgb(36 36 38 / .78);
+    --material: rgb(40 40 43 / .86);
+    --chassis-top: #36373b;
+    --chassis-bottom: #26272a;
+    --chassis-edge: rgb(255 255 255 / .1);
+    --cap-top: #1d1d1f;
+    --cap-bottom: #161618;
+    --cap-text: #e8e8ed;
+    --cap-shadow: 0 0 0 .5px rgb(255 255 255 / .07), 0 1px 0 .5px rgb(0 0 0 / .7), inset 0 .5px 0 rgb(255 255 255 / .07);
+    --shadow-lg: 0 1px 2px rgb(0 0 0 / .4), 0 24px 48px -20px rgb(0 0 0 / .7);
+  }
+}
+
+* { box-sizing: border-box }
+html, body { margin: 0; background: var(--window); color: var(--label); font-size: 13px; -webkit-font-smoothing: antialiased }
+button, input, select, textarea { font: inherit; color: inherit }
+svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none }
+[hidden] { display: none !important }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 1px; border-radius: 6px }
+.muted { color: var(--secondary) }
+.grow { flex: 1 }
+
+/* ---------- Toolbar ---------- */
+.toolbar {
+  position: sticky; top: 0; z-index: 10; height: 52px; padding: 0 20px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  background: var(--toolbar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: .5px solid var(--hairline);
+}
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14px }
+.brand-icon {
+  width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-size: 17px;
+  background: linear-gradient(180deg, #5ac8fa, #007aff); box-shadow: inset 0 .5px 0 rgb(255 255 255 / .4), 0 1px 2px rgb(0 0 0 / .2);
+}
+.toolbar-center { display: flex; gap: 10px }
+/* App row, top right: All apps, apps with their own mappings, + */
+.app-bar { display: flex; justify-content: flex-end; align-items: center; gap: 4px }
+.app-chip { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; display: grid; place-items: center; cursor: pointer; color: var(--secondary); position: relative; transition: background .15s }
+.app-chip:hover { background: var(--fill) }
+.app-chip svg { font-size: 17px }
+.app-chip .app-icon { width: 24px; height: 24px; font-size: 12px }
+.app-chip.on { background: var(--fill-strong); color: var(--label) }
+.app-chip.on::after { content: ""; position: absolute; bottom: -3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent) }
+.app-chip.add { color: var(--tertiary) }
+.app-pop {
+  position: fixed; top: 48px; right: 12px; z-index: 30; width: 420px; max-height: 440px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  border-radius: 14px; background: var(--group); /* solid: a blur can't nest inside the toolbar's own blur */
+  box-shadow: 0 0 0 .5px var(--hairline), 0 18px 50px -12px rgb(0 0 0 / .45); animation: fade-in .15s
+}
+.app-pop[hidden] { display: none }
+.app-pop .search { flex: none }
+.profile-pop { right: auto; left: 120px; width: 300px }
+.in-app .profile-pop { left: 200px }
+.profile-pop .pane-hint { color: var(--secondary); font-size: 12px }
+.pop-actions { display: flex; justify-content: flex-end; gap: 8px }
+.app-pop .app-grid { overflow: auto; max-height: none; flex: 1 }
+.popup:has(select:disabled) { opacity: .5; cursor: default }
+.popup select:disabled { cursor: default }
+
+.popup { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 28px 0 10px; border-radius: 7px; background: var(--fill); cursor: pointer }
+.popup:hover { background: var(--fill-strong) }
+.popup-label { color: var(--secondary); font-size: 12px }
+.popup select { appearance: none; border: 0; background: none; font-weight: 500; cursor: pointer; padding: 0; max-width: 220px; outline: none }
+.popup::after { content: ""; position: absolute; right: 11px; top: 10px; width: 5px; height: 5px; border-right: 1.6px solid var(--secondary); border-bottom: 1.6px solid var(--secondary); transform: rotate(45deg) }
+
+.btn { height: 28px; padding: 0 14px; border-radius: 7px; border: 0; background: var(--fill-strong); font-weight: 500; cursor: pointer; transition: filter .15s, transform .1s; display: inline-flex; align-items: center; gap: 6px }
+.btn:hover { filter: brightness(1.05) }
+.btn:active { transform: scale(.97) }
+.btn:disabled { opacity: .45; cursor: default; transform: none }
+.btn-primary { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .15) }
+.btn .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--fill-strong); font-size: 11.5px; font-weight: 600; display: inline-grid; place-items: center }
+.stage-actions .btn.icon-btn { min-width: 34px; padding: 0 10px }
+.stage-actions .btn.icon-btn svg { font-size: 18px; stroke-width: 2 }
+.link { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font-weight: 500 }
+.link.danger { color: var(--danger) }
+.btn.danger { color: var(--danger) }
+
+/* ---------- Stage: frame + keyboard ---------- */
+main { max-width: 1120px; margin: 0 auto; padding: 20px 28px 64px }
+
+/* One row of buttons under the keyboard (same height in every mode, so nothing moves).
+   Configure and Done wear the Binding colour; a thin divider sets Done apart. */
+.stage-actions { height: 44px; margin-top: 2px; display: flex; align-items: center; justify-content: center; gap: 10px; position: relative; z-index: 1 }
+.stage-actions .btn { height: 34px; padding: 0 18px; border-radius: 9px; font-size: 14px; min-width: 80px; justify-content: center }
+.stage-actions svg { font-size: 16px }
+.stage-actions .divider { width: 1px; height: 24px; margin: 0 8px; background: var(--hairline) }
+.btn-bind { background: var(--bind); color: var(--bind-ink); font-weight: 600 }
+.btn-target { background: var(--target); color: var(--target-ink); font-weight: 600 }
+.stage { display: flex; flex-direction: column; align-items: center; gap: 12px }
+/* Above the keyboard: colour key (centred in Test; left in Configure, with the mapping strip on the right). */
+.stage-bar { width: 100%; max-width: 1030px; height: 36px; padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 16px }
+body:not([data-mode="test"]) .stage-bar { justify-content: space-between }
+.colour-key { display: flex; gap: 18px; color: var(--secondary); font-size: 12px }
+.colour-key span { display: inline-flex; align-items: center; gap: 6px }
+/* Swatch = a tiny keycap styled like that state on the keyboard (fill, outline or dot). */
+.sk { position: relative; width: 18px; height: 15px; border-radius: 4px; flex: none;
+  background: linear-gradient(180deg, var(--cap-top), var(--cap-bottom)); box-shadow: var(--cap-shadow) }
+.sk.dot::before { content: ""; position: absolute; top: 3px; left: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent) }
+.sk.yours { background: var(--accent) }
+.sk.theirs { background: var(--theirs) }
+.sk.bind { background: var(--bind) }
+.sk.target { background: var(--target) }
+.sk.ghost { box-shadow: var(--cap-shadow), inset 0 0 0 1.5px var(--bind) }
+.sk.current { box-shadow: var(--cap-shadow), inset 0 0 0 1.5px var(--target) }
+/* Between the keyboard and the buttons: what to do now, in the stage's colour (teal Binding, orange Mapping). */
+.stage-hint { min-height: 22px; color: var(--secondary); font-size: 13px; text-align: center; transition: color .3s }
+body[data-mode="configure"] .stage-hint, body[data-mode="mapping"] .stage-hint { font-size: 15px; font-weight: 600 }
+body[data-mode="configure"] .stage-hint { color: var(--bind) }
+body[data-mode="mapping"] .stage-hint { color: var(--target) }
+
+/* Configure: keys you press (teal) → what it does (orange), under the keyboard. */
+.recipe { display: none; align-items: center; justify-content: center; gap: 12px; height: 34px }
+body[data-mode="configure"] .recipe, body[data-mode="mapping"] .recipe { display: flex; animation: fade-in .3s ease }
+.recipe .side { display: inline-flex; align-items: center; gap: 5px }
+.recipe .arrow { color: var(--secondary); font-size: 18px }
+.recipe .plus { color: var(--secondary); font-size: 13px }
+.kc.bind { background: var(--bind); color: var(--bind-ink); box-shadow: 0 0 0 .5px rgb(0 0 0 / .2), 0 3px 8px -4px var(--bind) }
+.kc.target { background: var(--target); color: var(--target-ink); box-shadow: 0 0 0 .5px rgb(0 0 0 / .2), 0 3px 8px -4px var(--target) }
+.kc.current { box-shadow: var(--cap-shadow), inset 0 0 0 2px var(--target) }
+.kc.empty { background: none; box-shadow: none; outline: 1.5px dashed var(--bind); outline-offset: -1.5px; color: var(--bind) }
+.kc.empty.target { outline-color: var(--target); color: var(--target) }
+.recipe .pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 4px; border-radius: 8px; font-weight: 600; font-size: 13px }
+.recipe .pill.target { background: var(--target); color: var(--target-ink) }
+.recipe .pill.current { box-shadow: inset 0 0 0 2px var(--target); color: var(--label) }
+.recipe .pill .app-icon { width: 22px; height: 22px; background: none }
+.recipe .pill > svg { margin-left: 6px; font-size: 15px }
+.recipe .tag { color: var(--target); font-size: 11.5px; font-weight: 600; margin-left: 4px }
+.recipe .tag.on, .recipe .tag.off { margin: 0 2px 0 0; text-transform: capitalize }
+.recipe .tag.off { color: var(--secondary); font-weight: 500 }
+.recipe .dot { color: var(--tertiary); margin: 0 4px }
+/* Tap and Hold slots in the strip: click one to choose what it does; the selected one is outlined */
+.recipe .slot { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 6px 0 8px; border-radius: 9px; cursor: pointer; transition: background .15s, box-shadow .15s }
+.recipe .slot + .slot { margin-left: 6px }
+.recipe .slot:hover { background: var(--fill) }
+.recipe .slot.on { box-shadow: inset 0 0 0 1.5px var(--target) }
+.recipe .slot .tag { margin: 0 2px 0 0; color: var(--secondary); font-weight: 500 }
+.recipe .slot.on .tag { color: var(--target); font-weight: 600 }
+.recipe .slot .x { border: 0; background: none; color: var(--tertiary); font-size: 15px; cursor: pointer; padding: 0 2px }
+.recipe .slot .x:hover { color: var(--label) }
+.stage-actions .btn.quiet { background: none; color: var(--secondary) }
+.stage-actions .btn.quiet:hover:not(:disabled) { background: var(--fill); color: var(--label) }
+
+/* The frame is invisible in Test, and becomes the coloured Binding / Mapping band in Configure. */
+.frame {
+  position: relative; width: 100%; max-width: 1030px; padding: 0 0 36px; border-radius: 36px;
+  background: transparent;
+  transition: padding .45s cubic-bezier(.2, .8, .2, 1), background .45s ease, box-shadow .45s ease;
+}
+/* Configure: the keyboard shrinks a little inside a coloured band about the size it had in Test */
+.frame.binding, .frame.mapping { padding: 14px 14px 34px }
+.frame.binding { background: var(--bind); box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--bind) 70%, transparent) }
+.frame.mapping { background: var(--target); box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--target) 70%, transparent) }
+.frame-label { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-weight: 700; font-size: 13px; letter-spacing: .01em; opacity: 0; transition: opacity .2s }
+.frame.binding .frame-label { color: var(--bind-ink); opacity: 1 }
+.frame.mapping .frame-label { color: var(--target-ink); opacity: 1 }
+.frame-label .sep { opacity: .45; margin: 0 6px; font-weight: 500 }
+.chassis {
+  padding: clamp(10px, 1.5vw, 18px); border-radius: clamp(14px, 2.2vw, 24px);
+  background: linear-gradient(180deg, var(--chassis-top), var(--chassis-bottom));
+  box-shadow: inset 0 1px 0 var(--chassis-edge), var(--shadow-lg);
+}
+.cq { container-type: inline-size }
+.keys { --g: .5cqw; --u: calc((100cqw + var(--g)) / 15); display: flex; flex-direction: column; gap: var(--g); user-select: none }
+.row { display: flex; gap: var(--g) }
+
+.key {
+  position: relative; flex: none; padding: 0; border: 0; cursor: pointer;
+  width: calc(var(--w, 1) * var(--u) - var(--g)); height: calc(var(--h, 1) * var(--u) - var(--g));
+  border-radius: calc(var(--u) * .12);
+  background: linear-gradient(180deg, var(--cap-top), var(--cap-bottom));
+  box-shadow: var(--cap-shadow); color: var(--cap-text);
+  font-size: calc(var(--u) * .16); line-height: 1;
+  transition: transform .08s ease, box-shadow .15s ease, background .2s ease, color .2s;
+}
+.key:hover { background: linear-gradient(180deg, color-mix(in srgb, var(--cap-top) 92%, var(--accent)), var(--cap-bottom)) }
+.key.down, .key:active { transform: translateY(1px) scale(.98) }
+.key[disabled] { cursor: default }
+/* Legends: every piece is placed inside a box the size of the key, with the same inset on all sides. */
+.key .legend { position: absolute; inset: 0; transition: opacity .15s }
+.key .legend > * { position: absolute }
+.key .c { inset: 0; display: grid; place-items: center; font-size: calc(var(--u) * .27) }
+.key .pair { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .1); font-size: calc(var(--u) * .2) }
+.key .tl { top: calc(var(--u) * .14); left: calc(var(--u) * .14) }
+.key .tr { top: calc(var(--u) * .14); right: calc(var(--u) * .14) }
+.key .bl { bottom: calc(var(--u) * .14); left: calc(var(--u) * .14) }
+.key .br { bottom: calc(var(--u) * .14); right: calc(var(--u) * .14) }
+.key .tl, .key .tr, .key .bl, .key .br { white-space: nowrap; font-size: calc(var(--u) * .145); letter-spacing: -.01em }
+.key .tc { top: 16%; left: 0; right: 0; display: flex; justify-content: center; font-size: calc(var(--u) * .2) }
+.key .bc { bottom: 11%; left: 0; right: 0; text-align: center; font-size: calc(var(--u) * .115); opacity: .75 }
+.key .sym { font-size: calc(var(--u) * .22) }
+.key.short .bl { bottom: calc(var(--u) * .1) }
+.arrows { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: calc(var(--g) * .6); width: calc(3 * var(--u) - var(--g)); height: calc(var(--u) - var(--g)) }
+.arrows .key { width: auto; height: auto; border-radius: calc(var(--u) * .08) }
+.arrows .key .c { font-size: calc(var(--u) * .17) }
+.touchid::before { content: ""; position: absolute; inset: 0; margin: auto; width: 44%; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cap-text) 25%, transparent) }
+
+/* Test states */
+.key.mapped { background: linear-gradient(180deg, color-mix(in srgb, var(--cap-top) 86%, var(--accent)), color-mix(in srgb, var(--cap-bottom) 90%, var(--accent))) }
+.key.mapped::after { content: ""; position: absolute; left: 50%; bottom: 5%; width: min(40%, calc(var(--u) * .4)); height: 2px; translate: -50% 0; border-radius: 2px; background: var(--accent); box-shadow: 0 0 6px var(--accent) }
+.key.layer::before { content: ""; position: absolute; top: calc(var(--u) * .1); left: calc(var(--u) * .1); width: calc(var(--u) * .09); max-width: 6px; aspect-ratio: 1; border-radius: 50%; background: var(--accent) }
+.key.held { background: var(--accent); color: #fff; box-shadow: 0 0 0 .5px rgb(0 0 0 / .2), 0 4px 12px -4px var(--accent) }
+.key.dim .legend { opacity: .5 }
+.key.dim { filter: saturate(.6) }
+.key.hit .legend { opacity: .22 }
+.key .ov {
+  position: absolute; inset: calc(var(--u) * .07); display: grid; place-items: center; border-radius: calc(var(--u) * .09);
+  background: var(--accent); color: #fff; font-weight: 600; font-size: calc(var(--u) * .24); overflow: hidden; white-space: nowrap;
+  animation: pop .18s cubic-bezier(.3, .7, .4, 1.3);
+}
+.key.short .ov { inset: calc(var(--u) * .05) }
+.key .ov.theirs { background: var(--theirs) }
+.key .ov svg { font-size: calc(var(--u) * .36) }
+.key .ov .app-icon { width: 70%; height: 70%; background: none }
+@keyframes pop { from { transform: scale(.6); opacity: 0 } }
+
+/* Configure states */
+.key.bind { background: var(--bind); color: var(--bind-ink); box-shadow: 0 0 0 .5px rgb(0 0 0 / .2), 0 4px 12px -4px var(--bind) }
+.key.target { background: var(--target); color: var(--target-ink); box-shadow: 0 0 0 .5px rgb(0 0 0 / .2), 0 4px 12px -4px var(--target) }
+.key.ghost { box-shadow: var(--cap-shadow), inset 0 0 0 2px var(--bind) }
+.key .badge { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--bind-ink); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 1px 3px rgb(0 0 0 / .3) }
+
+/* ---------- Panel under the keyboard ---------- */
+.panel { max-width: 760px; margin: 16px auto 0; animation: rise .22s ease }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } }
+.layer-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px 18px; padding: 12px 16px; border-radius: 12px;
+  background: var(--group); box-shadow: 0 0 0 .5px var(--hairline), 0 1px 2px rgb(0 0 0 / .04); animation: fade-in .18s ease }
+.layer-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px }
+.layer-row .arrow { color: var(--tertiary) }
+.layer-row .what { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.layer-row .sw { flex: none; width: 8px; height: 8px; border-radius: 3px; background: var(--accent) }
+.layer-row .sw.theirs { background: var(--theirs) }
+
+.kc { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 6px; font-size: 14px; color: var(--cap-text); border: 0;
+  background: linear-gradient(180deg, var(--cap-top), var(--cap-bottom)); box-shadow: var(--cap-shadow) }
+.kc.sm { min-width: 22px; height: 22px; padding: 0 6px; font-size: 12px; border-radius: 5px }
+.kc.lg { min-width: 44px; height: 44px; font-size: 17px; border-radius: 9px; padding: 0 10px }
+button.kc { cursor: pointer; transition: transform .1s, box-shadow .15s }
+button.kc:hover, button.kc:focus-visible { box-shadow: 0 0 0 2px var(--accent), var(--cap-shadow); transform: translateY(-1px) }
+
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; gap: 2px; border-radius: 8px; background: var(--fill); width: min(420px, 100%); margin: 0 auto }
+.segmented button { border: 0; background: none; height: 26px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 12.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s }
+.segmented button svg { font-size: 14px }
+.segmented button[aria-pressed="true"] { background: var(--group); box-shadow: 0 1px 2px rgb(0 0 0 / .14), 0 0 0 .5px rgb(0 0 0 / .05) }
+@media (prefers-color-scheme: dark) { .segmented button[aria-pressed="true"] { background: #5a5a5e } }
+
+.pane { margin-top: 14px; animation: rise .18s ease }
+.pane-hint { text-align: center; color: var(--secondary); margin: 0 0 14px }
+.pane-label { text-align: center; color: var(--secondary); font-size: 11.5px; font-weight: 600; margin: 4px 0 12px }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--fill); cursor: pointer; font-size: 12.5px; transition: background .15s }
+.chip:hover { background: var(--fill-strong) }
+.chip[aria-pressed="true"] { background: var(--target); color: var(--target-ink) }
+.chip kbd { font: inherit; color: var(--secondary) }
+.chip[aria-pressed="true"] kbd { color: inherit; opacity: .7 }
+
+.field { width: 100%; height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--fill); outline: none }
+.field:focus { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent) }
+.search { display: block; width: min(320px, 100%); margin: 0 auto 14px }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px }
+.command { display: flex; gap: 8px; margin-top: 14px }
+
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 168px; overflow: auto; padding: 4px; border-radius: 12px }
+.app-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border: 0; border-radius: 10px; background: none; cursor: pointer; font-size: 11.5px; line-height: 1.25; text-align: center }
+.app-tile span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.app-tile:hover { background: var(--fill) }
+.app-tile[aria-pressed="true"] { background: var(--target); color: var(--target-ink) }
+.app-icon { width: 24px; height: 24px; flex: none; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; background: linear-gradient(180deg, #8e8e93, #636366); object-fit: contain }
+img.app-icon { background: none }
+.app-tile .app-icon { width: 44px; height: 44px; border-radius: 10px; font-size: 18px }
+
+.media-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px }
+.media-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 62px; padding: 6px; border: 0; border-radius: 10px; cursor: pointer; font-size: 11px; color: var(--cap-text);
+  background: linear-gradient(180deg, var(--cap-top), var(--cap-bottom)); box-shadow: var(--cap-shadow); transition: transform .1s, box-shadow .15s }
+.media-key svg { font-size: 22px }
+.media-key:hover { box-shadow: 0 0 0 2px var(--target), var(--cap-shadow); transform: translateY(-1px) }
+.media-key[aria-pressed="true"] { background: var(--target); color: var(--target-ink) }
+
+.status { display: inline-flex; align-items: center; gap: 7px; color: var(--secondary); font-size: 12px }
+.status i { width: 7px; height: 7px; border-radius: 50%; background: var(--bind) }
+.status.warn { color: #ff9f0a } .status.warn i { background: #ff9f0a }
+
+/* ---------- Mappings: a bottom sheet, like the + sheet ---------- */
+.scrim { position: fixed; inset: 0; z-index: 19; background: rgb(0 0 0 / .25); opacity: 0; pointer-events: none; transition: opacity .25s }
+.scrim.open { opacity: 1; pointer-events: auto }
+.drawer {
+  position: fixed; left: 50%; bottom: 0; z-index: 20; width: calc(100vw - 24px); max-height: min(600px, 74vh);
+  display: flex; flex-direction: column; border-radius: 18px 18px 0 0; overflow: hidden;
+  background: var(--material); backdrop-filter: saturate(180%) blur(30px); -webkit-backdrop-filter: saturate(180%) blur(30px);
+  box-shadow: 0 0 0 .5px var(--hairline), 0 -14px 44px -18px rgb(0 0 0 / .45);
+  translate: -50% 105%; visibility: hidden;
+  transition: translate .34s cubic-bezier(.2, .8, .2, 1), visibility 0s .34s;
+}
+.drawer.open { translate: -50% 0; visibility: visible; transition: translate .34s cubic-bezier(.2, .8, .2, 1), visibility 0s }
+.drawer .sheet-grab { margin: 8px auto 0 }
+/* Three columns of cards, filled left to right */
+.drawer #list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; background: none; box-shadow: none; overflow: visible }
+.drawer #list .row-map { background: var(--group); border-radius: 10px; box-shadow: 0 0 0 .5px var(--hairline), 0 1px 2px rgb(0 0 0 / .04) }
+.drawer #list .row-map + .row-map { border-top: 0 }
+.drawer #list .row-map:hover { background: color-mix(in srgb, var(--group) 92%, var(--label)) }
+.drawer #list .row-map.current { background: var(--accent-soft) }
+.drawer #list .list-empty { grid-column: 1 / -1; background: var(--group); border-radius: 10px }
+.row-map .hold { flex: none; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary); margin-left: 2px }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: .5px solid var(--hairline); font-size: 14px }
+.close { width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--fill-strong); cursor: pointer; font-size: 16px; line-height: 1 }
+.drawer-body { flex: 1; overflow: auto; padding: 14px }
+.group { background: var(--group); border-radius: 10px; box-shadow: 0 0 0 .5px var(--hairline), 0 1px 2px rgb(0 0 0 / .04); overflow: hidden }
+.caption { color: var(--secondary); font-size: 12px; margin: 6px 4px 0; line-height: 1.45 }
+
+.row-map { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; cursor: pointer; text-align: left; position: relative }
+.row-map + .row-map { border-top: .5px solid var(--hairline) }
+.row-map:hover { background: var(--fill) }
+.row-map.current { background: var(--accent-soft) }
+.row-map .from { display: flex; align-items: center; gap: 3px; flex: none; min-width: 70px }
+.row-map .plus { font-size: 11px; color: var(--secondary); margin: 0 1px }
+.row-map .arrow { color: var(--tertiary); flex: none }
+.row-map .to { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 }
+.row-map .to span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.row-map .glyph { width: 24px; height: 24px; border-radius: 6px; flex: none; display: grid; place-items: center; background: var(--fill-strong); font-size: 14px }
+.row-map .remove { width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--danger); color: #fff; font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s; flex: none }
+.row-map:hover .remove, .row-map .remove:focus-visible { opacity: 1 }
+.list-empty { padding: 26px 16px; text-align: center; color: var(--secondary); line-height: 1.5 }
+
+.advanced { margin-top: 18px }
+.advanced summary { cursor: pointer; padding: 0 4px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px }
+.advanced summary::before { content: ""; width: 5px; height: 5px; border-right: 1.6px solid var(--secondary); border-bottom: 1.6px solid var(--secondary); transform: rotate(-45deg); transition: transform .2s }
+.advanced[open] summary::before { transform: rotate(45deg) }
+.advanced ul { margin: 10px 0 0; padding: 4px 0; list-style: none; background: var(--group); border-radius: 10px; box-shadow: 0 0 0 .5px var(--hairline) }
+.advanced li { padding: 8px 12px; color: var(--secondary) } .advanced li + li { border-top: .5px solid var(--hairline) }
+
+.toast {
+  position: fixed; left: 50%; bottom: 48px; z-index: 30; translate: -50% 20px; opacity: 0; pointer-events: none;
+  padding: 10px 16px; border-radius: 12px; background: rgb(30 30 32 / .9); color: #fff; font-weight: 500;
+  backdrop-filter: blur(20px); box-shadow: 0 10px 30px -8px rgb(0 0 0 / .4); transition: opacity .25s, translate .25s;
+}
+.toast.show { opacity: 1; translate: -50% 0; pointer-events: auto }
+.toast { display: flex; align-items: center; gap: 14px }
+.toast-undo { border: 0; background: rgb(255 255 255 / .16); color: #fff; height: 24px; padding: 0 10px; border-radius: 6px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center }
+.toast-undo:hover { background: rgb(255 255 255 / .26) }
+.toast-undo kbd { font: inherit; font-weight: 400; opacity: .6 }
+
+/* Inside the menu bar app: the toolbar is the window's title bar, beside the close/minimise/zoom buttons. */
+.in-app .toolbar { padding-left: 84px; user-select: none; -webkit-user-select: none }
+.in-app .brand { display: none }
+.in-app .toolbar { grid-template-columns: 1fr auto }
+.in-app .toolbar-center { justify-content: flex-start }
+
+/* Mapping's bottom sheet: rises over the page from More, one fixed height for every tab.
+   The handle or Close lowers it away; the keyboard behind never moves. */
+.panel.sheet {
+  position: fixed; z-index: 15; left: 50%; bottom: 0; translate: -50% 0; width: min(880px, calc(100% - 32px)); max-width: none; margin: 0;
+  padding: 6px 18px 14px; border-radius: 18px 18px 0 0;
+  background: var(--material); backdrop-filter: saturate(180%) blur(30px); -webkit-backdrop-filter: saturate(180%) blur(30px);
+  box-shadow: 0 0 0 .5px var(--hairline), 0 -14px 44px -18px rgb(0 0 0 / .4);
+  animation: sheet-in .34s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes sheet-in { from { translate: -50% 100% } }
+.sheet-grab { display: block; width: 38px; height: 5px; padding: 0; margin: 0 auto 8px; border: 0; border-radius: 3px; background: var(--tertiary); cursor: pointer }
+.sheet-grab::before { content: ""; display: block; height: 18px; margin-top: -8px } /* bigger hit area */
+.sheet-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px }
+.sheet-head .segmented { width: 420px; margin: 0; position: relative }
+/* One pill slides under the chosen tab. */
+.sheet-head .segmented::before {
+  content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 10px) / 4); border-radius: 6px;
+  background: var(--group); box-shadow: 0 1px 2px rgb(0 0 0 / .14), 0 0 0 .5px rgb(0 0 0 / .05);
+  translate: calc(var(--i, 0) * (100% + 2px)) 0; transition: translate .3s cubic-bezier(.3, .7, .3, 1);
+}
+@media (prefers-color-scheme: dark) { .sheet-head .segmented::before { background: #5a5a5e } }
+.sheet-head .segmented button { position: relative; transition: color .2s }
+.sheet-head .segmented button[aria-pressed="true"] { background: none; box-shadow: none }
+.head-end { display: flex; justify-content: flex-end; align-items: center; gap: 14px }
+.sheet-body { height: 300px; overflow: hidden; transition: height .34s cubic-bezier(.2, .8, .2, 1) }
+.panel.sheet-hidden { display: none } /* Mapping before More: no sheet at all, so nothing can flash */
+.sheet .pane { margin-top: 16px; animation: none }
+.sheet .pane.swap { animation: pane-in .26s cubic-bezier(.2, .8, .2, 1) }
+@keyframes pane-in { from { opacity: 0; transform: translateY(8px) } }
+.sheet .app-grid { max-height: 224px }
+/* Keep the keyboard still when switching modes: the row above it keeps its height when empty, and
+   the scrollbar's space is always reserved, so nothing shifts up or sideways. */
+html { scrollbar-gutter: stable }
+.stage-bar > * { animation: fade-in .3s ease }
+@keyframes fade-in { from { opacity: 0 } }
+.panel:not(.sheet) { animation: fade-in .3s ease }
+.key.current { box-shadow: var(--cap-shadow), inset 0 0 0 2px var(--target) }
+.key.current .legend { color: var(--target) }
+
+@media (max-width: 860px) { .toolbar { grid-template-columns: auto 1fr } .toolbar-center { display: none } .media-grid { grid-template-columns: repeat(3, 1fr) } }
