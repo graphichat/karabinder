@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 const PORT = Number(process.env.PORT || 4815)
 const CONFIG = process.env.KARABINER_JSON || path.join(os.homedir(), '.config/karabiner/karabiner.json')
 const BACKUPS = path.join(path.dirname(CONFIG), 'karabinder-backups')
+const KEEP_BACKUPS = 20
 // The app was called Keymap Studio; move its backups (and a pause marker, if any) to the new folder.
 const OLD_BACKUPS = path.join(path.dirname(CONFIG), 'keymap-studio-backups')
 if (fs.existsSync(OLD_BACKUPS) && !fs.existsSync(BACKUPS)) fs.renameSync(OLD_BACKUPS, BACKUPS)
@@ -68,6 +69,9 @@ function writeConfig(cfg, raw) {
   fs.mkdirSync(BACKUPS, { recursive: true, mode: 0o700 })
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   fs.writeFileSync(path.join(BACKUPS, `karabiner-${stamp}.json`), raw, { mode: 0o600 })
+  // Keep the newest KEEP_BACKUPS; the timestamped names sort oldest first.
+  const old = fs.readdirSync(BACKUPS).filter(f => /^karabiner-.*\.json$/.test(f)).sort().slice(0, -KEEP_BACKUPS)
+  for (const f of old) fs.rmSync(path.join(BACKUPS, f), { force: true })
   const tmp = `${CONFIG}.karabinder.tmp`
   fs.writeFileSync(tmp, JSON.stringify(cfg, null, 4), { mode: 0o600 })
   fs.renameSync(tmp, CONFIG)
@@ -160,6 +164,10 @@ http.createServer((req, res) => {
   if ((req.headers['x-token'] || url.searchParams.get('t')) !== TOKEN) return send(res, 403, { error: 'Bad token' })
 
   if (req.method === 'GET' && url.pathname === '/api/state') {
+    // First run: Karabiner missing, never opened (it writes karabiner.json on first launch), or a broken file.
+    if (!process.env.KARABINER_JSON && !fs.existsSync(CLI)) return send(res, 409, { error: 'Karabiner-Elements isn’t installed. Install it from karabiner-elements.pqrs.org, open it once, then reopen Karabinder.' })
+    if (!fs.existsSync(CONFIG)) return send(res, 409, { error: `There’s no ${CONFIG} yet. Open Karabiner-Elements once so it creates it, then reopen Karabinder.` })
+    if (!readJson(CONFIG, null)?.profiles) return send(res, 409, { error: `${CONFIG} isn’t a valid Karabiner config. Fix it or restore a backup from ${BACKUPS}.` })
     const pausedFrom = fs.existsSync(PAUSED_FROM) ? fs.readFileSync(PAUSED_FROM, 'utf8') : null
     return send(res, 200, { configPath: CONFIG, config: readJson(CONFIG, null), pausedFrom, keyCodes: keyCodes(), devices: devices(), apps: [...apps().keys()].sort((a, b) => a.localeCompare(b)) })
   }

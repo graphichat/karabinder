@@ -25,7 +25,15 @@ It runs as a menu bar app. Your existing rules are never touched: Karabinder onl
 ## Install
 
 You need macOS 13 or later, [Karabiner-Elements](https://karabiner-elements.pqrs.org),
-[Node.js](https://nodejs.org) 18 or later, and Xcode's command line tools (`xcode-select --install`).
+and [Node.js](https://nodejs.org) 18 or later. Open Karabiner-Elements once before Karabinder, so it creates
+its settings file.
+
+**Download:** get `Karabinder-<version>.zip` from
+[Releases](https://github.com/graphichat/karabinder/releases), unzip it and move `Karabinder.app` to
+Applications. The app isn't notarised by Apple, so the first time you open it macOS refuses: open
+**System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
+
+**Or build it yourself** (needs Xcode's command line tools, `xcode-select --install`):
 
 ```bash
 git clone https://github.com/graphichat/karabinder.git ~/karabinder
@@ -33,11 +41,24 @@ git clone https://github.com/graphichat/karabinder.git ~/karabinder
 open -a Karabinder
 ```
 
-`build.sh` builds `Karabinder.app` into `/Applications`. The app runs its small local server from the
-folder you cloned, so keep that folder, and run `build.sh` again if you move it or change Node versions.
-Turn on **Open at Login** from the keyboard icon in the menu bar.
+`build.sh` builds `Karabinder.app` into `/Applications` with everything it needs inside, so you can delete
+the cloned folder afterwards. Turn on **Open at Login** from the keyboard icon in the menu bar.
 
 Prefer a browser? `node server.mjs` in the folder, then open http://127.0.0.1:4815.
+
+## Update
+
+Download the new release and replace the app, or `git pull` in the cloned folder and run `menubar/build.sh`
+again. Your mappings live in Karabiner's own settings, so they carry over. The version is in Finder's
+**Get Info** for the app.
+
+## Uninstall
+
+1. Quit Karabinder from its menu bar icon (it switches Karabiner back to your profile if you were mid-edit).
+2. Turn off **Open at Login** first if it's on, then move `/Applications/Karabinder.app` to the Trash.
+3. Optional: delete `~/.config/karabiner/karabinder-backups/`. Your mappings stay in Karabiner as rules whose
+   names start with `Karabinder:`; remove them in Karabiner-Elements › Complex Modifications if you don't
+   want them. If a profile called "Karabinder (paused)" is left in Karabiner, delete it there.
 
 ## How it works
 
@@ -50,7 +71,7 @@ Pausing selects a profile called "Karabinder (paused)", an empty copy of yours, 
 you're done. If the app ever quits while paused, it switches back the next time it starts; or pick your
 profile from Karabiner's menu bar icon.
 
-- Backups: `~/.config/karabiner/karabinder-backups/`, one per save.
+- Backups: `~/.config/karabiner/karabinder-backups/`, one per save; the newest 20 are kept.
 - Try it on a copy first: `KARABINER_JSON=/path/to/copy.json node server.mjs`.
 - The server only listens on `127.0.0.1` and needs a secret it makes fresh at each start, so a web page you
   visit can't use it to add shell-command rules.
@@ -68,6 +89,9 @@ bindings and actions into Karabiner rules and back (pure data); `app.js` is the 
   `/Applications/Karabinder.app/Contents/MacOS/Karabinder` runs the real window on a copy.
 - Before reinstalling, check `~/.config/karabiner/karabinder-backups/paused-from.txt` is absent; if it
   exists you're in Configure and `build.sh` would quit the app mid-edit.
+- **Releasing:** bump `version` in `package.json`, run `node check.mjs` and `menubar/build.sh`, then
+  `ditto -c -k --keepParent /Applications/Karabinder.app Karabinder-<version>.zip` and attach the zip to a
+  GitHub release tagged `v<version>`.
 
 Karabinder is an independent project, not affiliated with Karabiner-Elements or pqrs.org.
 

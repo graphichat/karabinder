@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Builds "Karabinder.app" (menu bar app) into /Applications. Re-run after moving this folder or changing Node versions.
+# Builds "Karabinder.app" (menu bar app) into /Applications, with the server copied inside it.
+# Re-run after changing Node versions or pulling an update.
 set -euo pipefail
 here=${0:A:h}
 root=${here:h}
@@ -12,10 +13,13 @@ if [[ -d "/Applications/Keymap Studio.app" ]]; then
 fi
 node_path=$(/bin/zsh -lc 'command -v node' || true)
 [[ -n $node_path ]] || { echo "Karabinder needs Node.js 18 or later: https://nodejs.org"; exit 1; }
+version=$("$node_path" -p "require('$root/package.json').version")
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/server"
 swiftc -O -o "$app/Contents/MacOS/Karabinder" "$here/main.swift"
+# The server runs from inside the app, so the cloned folder can be moved or deleted.
+cp "$root"/{server.mjs,index.html,style.css,app.js,keys.js,model.js,package.json} "$app/Contents/Resources/server/"
 
 # App icon (Dock and ⌘Tab while the window is open)
 iconset="$(mktemp -d)/AppIcon.iconset"
@@ -37,13 +41,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Karabinder</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
-  <key>KSServerDir</key><string>$root</string>
   <key>KSNodePath</key><string>$node_path</string>
 </dict></plist>
 PLIST

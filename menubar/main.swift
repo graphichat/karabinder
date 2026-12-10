@@ -7,7 +7,8 @@ import WebKit
 let port = 4815
 let appURL = URL(string: "http://127.0.0.1:\(port)/?app=1")!
 let info = Bundle.main.infoDictionary ?? [:]
-let serverDir = info["KSServerDir"] as? String ?? ""
+// The server ships inside the app (Contents/Resources/server), so the app works wherever it is.
+let serverDir = Bundle.main.resourceURL?.appendingPathComponent("server").path ?? ""
 let nodePath = info["KSNodePath"] as? String ?? ""
 
 // The page's toolbar sits in the title bar. Its empty space drags the window (double-click zooms);

@@ -1,5 +1,6 @@
 {
   "name": "karabinder",
+  "version": "1.1.0",
   "description": "A visual keymap editor for Karabiner-Elements",
   "license": "MIT",
   "private": true,
