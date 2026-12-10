@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A problem with Karabiner-Elements itself
+    url: https://github.com/pqrs-org/Karabiner-Elements/issues
+    about: Keys that misbehave with Karabinder closed, or with rules you wrote by hand, belong to Karabiner-Elements.

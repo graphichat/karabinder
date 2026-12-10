@@ -1,0 +1,11 @@
+name: Idea
+description: Something Karabinder should do that it doesn't
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like to do
+      description: The thing you're trying to set up, and how you do it today (by hand in JSON, another app, not at all).
+    validations:
+      required: true

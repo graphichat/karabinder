@@ -1,0 +1,63 @@
+name: Bug report
+description: Something in Karabinder doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+      placeholder: |
+        1. Configure, Binding: A + F
+        2. Mapping: Delete, Save
+        3. Pressing A + F types "af" instead of deleting
+    validations:
+      required: true
+  - type: input
+    id: karabinder
+    attributes:
+      label: Karabinder version
+      description: Finder › Applications › Karabinder › Get Info
+      placeholder: "1.1.1"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "15.2"
+    validations:
+      required: true
+  - type: input
+    id: karabiner
+    attributes:
+      label: Karabiner-Elements version
+      placeholder: "15.3.0"
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      description: Run `node -v` in Terminal
+      placeholder: "v22.11.0"
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Downloaded from Releases
+        - Built with menubar/build.sh
+        - Running node server.mjs in a browser
+  - type: input
+    id: keyboard
+    attributes:
+      label: Keyboard
+      description: Built-in or external (name), and its layout if you know it (ANSI, ISO, JIS)
+      placeholder: "MacBook built-in, ANSI"
+  - type: textarea
+    id: rule
+    attributes:
+      label: The rule involved (optional)
+      description: |
+        Only the `Karabinder:` rule in question, from `~/.config/karabiner/karabiner.json`. Don't paste
+        the whole file: it can hold shell commands and app names you'd rather keep private.
+      render: json
