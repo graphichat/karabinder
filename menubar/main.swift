@@ -43,7 +43,7 @@ final class QuietWindow: NSWindow {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, WKNavigationDelegate, WKUIDelegate {
     var statusItem: NSStatusItem!
     var window: NSWindow?
     var webView: WKWebView?
@@ -165,7 +165,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     self.webView?.load(URLRequest(url: url))
                 }
                 else if attempt < 40 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.loadWhenReady(attempt: attempt + 1) } }
-                else { self.webView?.loadHTMLString("<p style='font:13px -apple-system;padding:40px;color:gray'>Karabinder’s server didn’t start. Check that Node is installed, then reopen the app.</p>", baseURL: nil) }
+                else { self.webView?.loadHTMLString("""
+                    <div style='font:13px -apple-system;padding:40px;color:gray;text-align:center'>
+                    <p>Karabinder’s server didn’t start. It needs Node.js 18 or later: install it, then reopen Karabinder.</p>
+                    <p><a href='https://nodejs.org/' style='display:inline-block;padding:6px 14px;border-radius:7px;background:#0a84ff;color:#fff;text-decoration:none;font-weight:500'>Download Node.js</a></p>
+                    </div>
+                    """, baseURL: nil) }
             }
         }.resume()
     }
@@ -191,6 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let config = WKWebViewConfiguration()
             let wv = DragWebView(frame: .zero, configuration: config)
             config.userContentController.add(wv, name: "toolbar")
+            wv.navigationDelegate = self
+            wv.uiDelegate = self
             wv.setValue(false, forKey: "drawsBackground")
             w.contentView = wv
             window = w
@@ -201,6 +208,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    // Links to other sites (the download buttons) open in the default browser, not in this window.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let url = action.request.url, ["http", "https"].contains(url.scheme ?? ""), !["127.0.0.1", "localhost"].contains(url.host ?? "") {
+            NSWorkspace.shared.open(url)
+            return decisionHandler(.cancel)
+        }
+        decisionHandler(.allow)
+    }
+    // target="_blank" links, in case WebKit asks for a new window instead.
+    func webView(_ webView: WKWebView, createWebViewWith c: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url { NSWorkspace.shared.open(url) }
+        return nil
     }
 
     // Clicking the Dock icon with the window closed opens it again.

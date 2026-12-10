@@ -165,7 +165,7 @@ http.createServer((req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/api/state') {
     // First run: Karabiner missing, never opened (it writes karabiner.json on first launch), or a broken file.
-    if (!process.env.KARABINER_JSON && !fs.existsSync(CLI)) return send(res, 409, { error: 'Karabiner-Elements isn’t installed. Install it from karabiner-elements.pqrs.org, open it once, then reopen Karabinder.' })
+    if (!process.env.KARABINER_JSON && !fs.existsSync(CLI)) return send(res, 409, { error: 'Karabiner-Elements isn’t installed. Install it, open it once, then reopen Karabinder.', link: { label: 'Download Karabiner-Elements', url: 'https://karabiner-elements.pqrs.org/' } })
     if (!fs.existsSync(CONFIG)) return send(res, 409, { error: `There’s no ${CONFIG} yet. Open Karabiner-Elements once so it creates it, then reopen Karabinder.` })
     if (!readJson(CONFIG, null)?.profiles) return send(res, 409, { error: `${CONFIG} isn’t a valid Karabiner config. Fix it or restore a backup from ${BACKUPS}.` })
     const pausedFrom = fs.existsSync(PAUSED_FROM) ? fs.readFileSync(PAUSED_FROM, 'utf8') : null

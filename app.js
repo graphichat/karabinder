@@ -33,7 +33,7 @@ const tabOf = (a) => (a.kind === 'raw' ? 'keys' : a.kind)
 const fromEntry = (e) => ({ action: { ...e.action }, alt: e.hold ? { ...e.hold } : null, dual: !!e.hold, slot: 'tap', tab: tabOf(e.action), editing: e.id })
 
 const api = (method, path, body) => fetch(path, { method, headers: { 'x-token': TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
-  .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j })
+  .then(async (r) => { const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error), { link: j.link }); return j })
 const appIcon = (name) => `<img class="app-icon" loading="lazy" src="/api/icon?t=${TOKEN}&name=${encodeURIComponent(name)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'app-icon',textContent:this.dataset.l}))" data-l="${esc(name[0] ?? '?')}">`
 
 // ---------- Scope (all keyboards, or one) ----------
@@ -682,4 +682,8 @@ load().then(() => {
   if (location.hash !== '#configure') return
   history.replaceState(null, '', location.pathname + location.search)
   window.ksConfigure()
-}).catch((e) => { document.querySelector('main').innerHTML = `<p class="pane-hint">Couldn’t load Karabiner’s settings: ${esc(e.message)}</p>` })
+}).catch((e) => {
+  // A first-run error can carry a download link; the app window opens it in the browser.
+  const link = e.link ? `<p class="pane-hint"><a class="btn btn-primary" href="${esc(e.link.url)}" target="_blank" rel="noopener">${esc(e.link.label)}</a></p>` : ''
+  document.querySelector('main').innerHTML = `<p class="pane-hint">Couldn’t load Karabiner’s settings: ${esc(e.message)}</p>${link}`
+})
