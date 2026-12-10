@@ -422,6 +422,10 @@ img.app-icon { background: none }
 /* Keep the keyboard still when switching modes: the row above it keeps its height when empty, and
    the scrollbar's space is always reserved, so nothing shifts up or sideways. */
 html { scrollbar-gutter: stable }
+/* In the app window that reserved space showed as an empty strip down the right edge. There, hide the
+   page scrollbar instead (scrolling still works), which keeps the keyboard still without the strip. */
+html.in-app { scrollbar-gutter: auto }
+html.in-app::-webkit-scrollbar { display: none }
 .stage-bar > * { animation: fade-in .3s ease }
 @keyframes fade-in { from { opacity: 0 } }
 .panel:not(.sheet) { animation: fade-in .3s ease }
