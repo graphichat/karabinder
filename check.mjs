@@ -21,8 +21,12 @@ model.set({ keys: ['a', 'k'], mods: [] }, { kind: 'keys', to: 'c', toMods: ['com
 model.set({ keys: ['z', 'x'], mods: [] }, { kind: 'keys', to: 'delete_or_backspace', toMods: [] }) // new layer
 model.set({ keys: ['j'], mods: ['control'] }, { kind: 'app', app: "Bob's App" })
 model.set({ keys: ['f5'], mods: [] }, { kind: 'media', media: 'Play / Pause' })
+model.set({ keys: ['delete_or_backspace'], mods: ['fn'] }, { kind: 'keys', to: 'delete_or_backspace', toMods: ['option'] }) // fn ⌫ → ⌥⌫
 
 const ids = model.entries().map((e) => e.id).sort()
+const fnDel = model.rules().find((r) => r.description.includes('fn⌫')).manipulators[0]
+assert.deepEqual(fnDel.from.modifiers.mandatory, ['fn']); assert.deepEqual(fnDel.to[0].modifiers, ['left_option'])
+model.remove('delete_or_backspace')
 for (const id of ['a+k', 'z+x', 'j', 'f5']) assert(ids.includes(id), `missing ${id}`)
 assert.deepEqual(model.rules().slice(3), otherRules, 'existing rules must be untouched')
 
@@ -67,6 +71,7 @@ assert(model.rules().findIndex((r) => r.description.endsWith('Notes')) > model.r
 
 model.set({ keys: ['z', 'x'], mods: [] }, { kind: 'keys', to: 'delete_or_backspace', toMods: [] })
 model.set({ keys: ['j'], mods: ['control'] }, { kind: 'app', app: 'Safari' })
+model.set({ keys: ['delete_or_backspace'], mods: ['fn'] }, { kind: 'keys', to: 'delete_or_backspace', toMods: ['option'] })
 const tmp = path.join(os.tmpdir(), 'karabinder-lint.json')
 fs.writeFileSync(tmp, JSON.stringify({ title: 'Karabinder check', rules: model.rules().filter((r) => r.description.startsWith(model.TAG)) }, null, 2))
 console.log(execFileSync('/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli', ['--lint-complex-modifications', tmp], { encoding: 'utf8' }).trim())

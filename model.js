@@ -3,7 +3,7 @@
 // A binding is what you type: { keys: [code] | [layerKey, code], mods: [] }.
 //   One key (optionally with modifiers held) or two keys pressed together (a layer combo).
 // An action is what it does: { kind: 'keys', to, toMods } | { kind: 'app', app } | { kind: 'media', media } | { kind: 'shell', shell } | { kind: 'raw' }.
-import { MEDIA, same, sortMods, combo, glyph } from './keys.js'
+import { MEDIA, same, sortMods, combo, glyph, modKey } from './keys.js'
 
 export const TAG = 'Karabinder: '
 const OLD_TAG = 'Keymap Studio: ' // the app's earlier name; its rules are renamed on read and saved with the next change
@@ -74,7 +74,7 @@ function toEvent(a) {
   if (a.kind === 'app') return { shell_command: `open -a '${a.app.replace(/'/g, "'\\''")}'` }
   if (a.kind === 'shell') return { shell_command: a.shell }
   if (a.kind === 'media') return MEDIA.find((x) => x.label === a.media).to
-  return { key_code: a.to, ...(a.toMods?.length ? { modifiers: sortMods(a.toMods).map((x) => 'left_' + x) } : {}) }
+  return { key_code: a.to, ...(a.toMods?.length ? { modifiers: sortMods(a.toMods).map(modKey) } : {}) }
 }
 export const actionText = (a) => ({ keys: a.to && combo(a.toMods ?? [], a.to), app: a.app, media: a.media, shell: a.shell, raw: a.label || 'Custom' })[a.kind] ?? ''
 

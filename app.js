@@ -2,7 +2,7 @@
 //   Configure: Karabiner is paused. The keyboard's frame turns teal (Binding: what you type),
 //              then orange (Mapping: what it does).
 //   Test: Karabiner is on; hold a key to see its layer drawn on the keyboard.
-import { esc, same, icon, keyName, glyph, GLYPHS, sortMods, combo, isModifierKey, modName, toKeyCode, MEDIA, PRESETS, LAYOUT } from './keys.js'
+import { esc, same, icon, keyName, glyph, GLYPHS, sortMods, combo, isModifierKey, modName, modKey, FN_KEYS, toKeyCode, MEDIA, PRESETS, LAYOUT } from './keys.js'
 import * as model from './model.js'
 
 const TOKEN = document.querySelector('meta[name=token]').content
@@ -59,7 +59,7 @@ function toBinding(keys) {
   if (!plain.length) return keys.length ? { keys: [keys[0]], mods: [] } : null
   return { keys: plain.slice(0, 2), mods: plain.length === 1 ? [...new Set(mods)] : [] }
 }
-const bindingKeys = (b) => [...sortMods(b.mods).map((m) => 'left_' + m), ...b.keys]
+const bindingKeys = (b) => [...sortMods(b.mods).map(modKey), ...b.keys]
 function actionFromKeys(keys) {
   const plain = keys.filter((k) => !isModifierKey(k)), mods = keys.filter(isModifierKey)
   if (!plain.length) return { kind: 'keys', to: mods[0] ?? null, toMods: [] }
@@ -114,7 +114,7 @@ function look(code, c) {
     } else {
       const a = draft.action
       if (draft.keys.includes(code)) cls.push('bind') // the binding stays lit while you choose what it does
-      if (a.kind === 'keys' && (a.to === code || (code.startsWith('left_') && isModifierKey(code) && a.toMods.includes(modName(code))))) cls.push('target')
+      if (a.kind === 'keys' && (a.to === code || (isModifierKey(code) && code === modKey(modName(code)) && a.toMods.includes(modName(code))))) cls.push('target')
       else if (!complete(a) && c.current?.action.kind === 'keys' && c.current.action.to === code) cls.push('current')
     }
     return out
@@ -150,12 +150,22 @@ function keyHTML(key, c, extraStyle = '') {
   return `<button class="${cls}" style="${extraStyle}--w:${key.w}${key.short ? ';--h:.62' : ''}" data-code="${key.code}" aria-label="${esc(label)}"${L.title ? ` title="${esc(label)}"` : ''}>`
     + `<span class="legend">${parts.join('')}</span>${L.ov ? `<span class="ov ${L.theirs ? 'theirs' : ''}">${L.ov}</span>` : ''}${L.badge ? `<span class="badge">${L.badge}</span>` : ''}</button>`
 }
+// Swap in only the keys that changed: rebuilding them all replays every overlay's pop and reloads
+// app icons, so the keyboard flickers each time a key goes down or up.
+const keyHTMLs = new WeakMap() // key element -> the HTML it was built from
+function patchKeys(html) {
+  const t = document.createElement('template'); t.innerHTML = html
+  const next = [...t.content.querySelectorAll('.key')], old = $('kb').querySelectorAll('.key')
+  for (const n of next) keyHTMLs.set(n, n.outerHTML)
+  if (old.length !== next.length) return $('kb').replaceChildren(t.content)
+  old.forEach((o, i) => { if (keyHTMLs.get(o) !== keyHTMLs.get(next[i])) o.replaceWith(next[i]) })
+}
 function renderKeyboard() {
   const c = context()
   const arrow = (code, g, area) => keyHTML({ code, w: 1, c: g }, c, `grid-area:${area};`)
-  $('kb').innerHTML = LAYOUT.map((row) => `<div class="row">${row.map((key) => key.arrows
+  patchKeys(LAYOUT.map((row) => `<div class="row">${row.map((key) => key.arrows
     ? `<div class="arrows">${arrow('left_arrow', '◀', '2/1')}${arrow('up_arrow', '▲', '1/2')}${arrow('down_arrow', '▼', '2/2')}${arrow('right_arrow', '▶', '2/3')}</div>`
-    : keyHTML(key, c)).join('')}</div>`).join('')
+    : keyHTML(key, c)).join('')}</div>`).join(''))
 
   // Frame: invisible in Test; the coloured stage band in Configure.
   $('frame').className = `frame ${mode === 'configure' ? stage : ''}`
@@ -201,7 +211,7 @@ function renderStage() {
 const modOnly = (a) => a.kind === 'keys' && !a.to && a.toMods?.length
 // Has the slot being set (Tap, or Hold) got something chosen? Then + steps aside for Clear mapping.
 const hasChoice = () => modOnly(draft.action) || complete(draft.action)
-const solid = (a) => { if (!a || !modOnly(a)) return a; const [m, ...rest] = sortMods(a.toMods); return { kind: 'keys', to: 'left_' + m, toMods: rest } }
+const solid = (a) => { if (!a || !modOnly(a)) return a; const [m, ...rest] = sortMods(a.toMods); return { kind: 'keys', to: modKey(m), toMods: rest } }
 const canHold = (b) => b && b.keys.length === 1 && !b.mods.length
 // What would be saved: { tap, hold }. A Tap left empty keeps the key's own job (hold Space for ⌃, tap types a space).
 function pair() {
@@ -455,6 +465,7 @@ async function startEdit(id) {
   render()
 }
 function captureDown(code) {
+  if (stage === 'binding' && held.has('fn')) code = FN_KEYS[code] ?? code
   if (code !== 'caps_lock') held.add(code) // caps lock sends no key-up while it is locked
   cap ??= []
   if (!cap.includes(code)) cap.push(code)
@@ -589,7 +600,7 @@ document.addEventListener('click', (e) => {
   if (d.slot) return switchSlot(d.slot)
   if ('nohold' in d) return dropHold()
   if ('clear' in d) return resetDraft()
-  if ('done' in d) { const [m, ...rest] = sortMods(draft.action.toMods); draft.action = { kind: 'keys', to: 'left_' + m, toMods: rest }; return chosen() }
+  if ('done' in d) { const [m, ...rest] = sortMods(draft.action.toMods); draft.action = { kind: 'keys', to: modKey(m), toMods: rest }; return chosen() }
   if ('sheet' in d) { sheetOpen = !sheetOpen; return render() }
   if (d.tab) {
     if (d.tab !== draft.tab) { draft.tab = d.tab; draft.action = d.tab === 'keys' ? blankDraft().action : { kind: d.tab } }
@@ -627,6 +638,8 @@ document.addEventListener('keydown', (e) => {
   if (mode === 'configure') {
     if (inField) return
     e.preventDefault(); e.stopPropagation()
+    // Some browsers report fn only as a modifier state, never as a key of its own.
+    if (code && code !== 'fn' && !held.has('fn') && e.getModifierState?.('Fn')) captureDown('fn')
     if (code && !e.repeat) captureDown(code)
     return
   }
@@ -639,7 +652,8 @@ document.addEventListener('keyup', (e) => {
   const code = toKeyCode(e.code)
   if (mode === 'configure' && !e.target.closest?.('input, textarea, select')) e.preventDefault()
   if (!code || code === 'caps_lock') return
-  held.delete(code)
+  held.delete(held.has(code) ? code : FN_KEYS[code] ?? code) // fn ⌫ was recorded as ⌫ but its key-up says ⌦
+  if (code !== 'fn' && !e.getModifierState?.('Fn')) held.delete('fn')
   // macOS browsers drop key-ups of keys released while ⌘ is down.
   if (modName(code) === 'command') for (const k of [...held]) if (!isModifierKey(k)) held.delete(k)
   if (mode === 'configure' && cap) { if (!held.size) finishCapture(); else renderKeyboard() } else renderKeyboard()

@@ -51,11 +51,15 @@ const title = (s) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase(
 const fKey = (code) => /^f\d+$/.test(code)
 export const keyName = (code) => NAMES[code] ?? (code.length === 1 ? code.toUpperCase() : fKey(code) ? code.toUpperCase() : title(code))
 export const glyph = (code) => GLYPHS[code] ?? (code.length === 1 ? code.toUpperCase() : fKey(code) ? code.toUpperCase() : keyName(code))
-export const MODS = [['control', '⌃', 'Control'], ['option', '⌥', 'Option'], ['shift', '⇧', 'Shift'], ['command', '⌘', 'Command']]
+export const MODS = [['fn', 'fn', 'fn'], ['control', '⌃', 'Control'], ['option', '⌥', 'Option'], ['shift', '⇧', 'Shift'], ['command', '⌘', 'Command']]
 export const sortMods = (mods) => MODS.map((m) => m[0]).filter((m) => mods.includes(m))
 export const combo = (mods, code) => sortMods(mods).map((m) => GLYPHS[m]).join('') + glyph(code)
-export const isModifierKey = (code) => /^(left|right)_(command|option|control|shift)$/.test(code)
+export const isModifierKey = (code) => /^((left|right)_(command|option|control|shift)|fn)$/.test(code)
 export const modName = (code) => code.replace(/^(left|right)_/, '')
+export const modKey = (m) => (m === 'fn' ? 'fn' : 'left_' + m) // modifier name -> the key that sends it
+// With fn held, macOS turns some keys into others before the page sees them (fn ⌫ arrives as ⌦).
+// Karabiner sees the real keys, so a binding records them.
+export const FN_KEYS = { delete_forward: 'delete_or_backspace', home: 'left_arrow', end: 'right_arrow', page_up: 'up_arrow', page_down: 'down_arrow' }
 
 // Browser KeyboardEvent.code -> Karabiner key_code
 const CODES = {
@@ -64,7 +68,7 @@ const CODES = {
   Quote: 'quote', Enter: 'return_or_enter', ShiftLeft: 'left_shift', ShiftRight: 'right_shift', Comma: 'comma', Period: 'period',
   Slash: 'slash', ControlLeft: 'left_control', ControlRight: 'right_control', AltLeft: 'left_option', AltRight: 'right_option',
   MetaLeft: 'left_command', MetaRight: 'right_command', Space: 'spacebar', ArrowLeft: 'left_arrow', ArrowRight: 'right_arrow',
-  ArrowUp: 'up_arrow', ArrowDown: 'down_arrow', Escape: 'escape', PageUp: 'page_up', PageDown: 'page_down', Home: 'home', End: 'end',
+  ArrowUp: 'up_arrow', ArrowDown: 'down_arrow', Fn: 'fn', Escape: 'escape', PageUp: 'page_up', PageDown: 'page_down', Home: 'home', End: 'end',
 }
 export const toKeyCode = (c) => CODES[c] ?? (/^Key[A-Z]$/.test(c) ? c.slice(3).toLowerCase() : /^Digit\d$/.test(c) ? c.slice(5) : /^F\d{1,2}$/.test(c) ? c.toLowerCase() : null)
 
@@ -89,7 +93,8 @@ export const MEDIA = [
 export const PRESETS = [
   ['Screenshot', ['command', 'shift'], '4'], ['Full screenshot', ['command', 'shift'], '3'], ['Lock Screen', ['control', 'command'], 'q'],
   ['Spotlight', ['command'], 'spacebar'], ['Emoji', ['control', 'command'], 'spacebar'], ['Switch app', ['command'], 'tab'],
-  ['Copy', ['command'], 'c'], ['Paste', ['command'], 'v'], ['Undo', ['command'], 'z'], ['Force Quit', ['option', 'command'], 'escape'],
+  ['Forward Delete', [], 'delete_forward'], ['Delete word', ['option'], 'delete_or_backspace'], ['Delete line', ['command'], 'delete_or_backspace'],
+  ['Forward delete word', ['option'], 'delete_forward'], ['Copy', ['command'], 'c'], ['Paste', ['command'], 'v'], ['Undo', ['command'], 'z'], ['Force Quit', ['option', 'command'], 'escape'],
 ]
 
 // ---------- MacBook layout, 15 units wide ----------
