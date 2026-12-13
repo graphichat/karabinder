@@ -53,11 +53,30 @@ if (new URLSearchParams(location.search).has('app')) document.documentElement.cl
     <div class="group" id="list"></div>
     <details class="advanced">
       <summary id="adv-summary">Advanced rules</summary>
-      <p class="caption">Made in Karabiner-Elements. Their combos show on the keyboard; edit the rules themselves in Karabiner.</p>
+      <p class="caption">Complex Karabiner-Elements rules. Click any rule to edit its JSON, or add a new JSON rule.</p>
+      <div class="adv-actions"><button class="btn quiet" id="add-json-rule" data-new-json>+ Add JSON rule</button></div>
       <ul id="others"></ul>
     </details>
   </div>
 </aside>
+
+<div class="modal-backdrop" id="json-modal" hidden>
+  <form class="json-dialog" id="json-form">
+    <div class="json-head">
+      <strong id="json-title">Edit JSON rule</strong>
+      <button class="close" type="button" data-json-close aria-label="Close">×</button>
+    </div>
+    <p class="caption" id="json-hint">Paste or edit a Karabiner complex modification rule object (<code>{"description": "...", "manipulators": [...]}</code>).</p>
+    <textarea class="field mono json-editor" id="json-editor" spellcheck="false" rows="14"></textarea>
+    <p class="json-error" id="json-error" hidden></p>
+    <div class="json-foot">
+      <button class="btn danger" type="button" id="json-delete" data-json-delete hidden>Delete rule</button>
+      <span class="spacer"></span>
+      <button class="btn quiet" type="button" data-json-close>Cancel</button>
+      <button class="btn btn-primary" type="submit">Save JSON</button>
+    </div>
+  </form>
+</div>
 
 <div id="toast" class="toast" role="status"></div>
 <script src="/app.js" type="module"></script>

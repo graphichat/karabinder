@@ -31,6 +31,8 @@ const PATHS = {
   sidebar: 'M4 5h16v14H4zM14 5v14M16.5 9h1.5M16.5 12h1.5',
   cursor: 'M6 4l12 7-5.5 1.5L10 18z',
   layers: 'M12 4 3 8.5l9 4.5 9-4.5zM3 12.5l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5',
+  text: 'M4 6.5h16M4 12h16M4 17.5h10',
+  code: 'M8.5 8 4.5 12l4 4M15.5 8l4 4-4 4M13 6l-2 12',
 }
 export const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`
 
