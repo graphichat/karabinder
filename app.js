@@ -8,7 +8,7 @@ import * as model from './model.js'
 const TOKEN = document.querySelector('meta[name=token]').content
 const PAUSED_PROFILES = ['Karabinder (paused)', 'Keymap Studio (paused)'], NEW_PROFILE = '__new_profile__'
 const $ = (id) => document.getElementById(id)
-const TABS = [['keys', 'Keys', 'keyboard'], ['app', 'App', 'grid'], ['media', 'Media', 'play'], ['shell', 'Command', 'terminal']]
+const TABS = [['keys', 'Keys', 'keyboard'], ['app', 'App', 'grid'], ['media', 'Media', 'play'], ['text', 'Text', 'text'], ['shell', 'Command', 'terminal']]
 const COMMANDS = [
   ['Open Downloads', 'open ~/Downloads'],
   ['Sleep display', 'pmset displaysleepnow'],
@@ -18,7 +18,8 @@ const COMMANDS = [
 let state, profile, dirty = false
 let mode = 'test', stage = 'binding', paused = null, drawerOpen = false
 let draft = blankDraft()
-let appFilter = '', focusSearch = false
+let appFilter = '', focusSearch = false, focusText = false, focusShell = false
+let textMods = new Set()
 let undoState = null // the profile as it was before the last change, for Undo
 let sheetOpen = false, paneTab = null // Mapping's bottom sheet: raised or lowered, and which tab its pane shows
 let appScope = null, pickedApps = [] // the app being edited ({ name, id }, null = all apps); apps added this session
@@ -65,13 +66,14 @@ function actionFromKeys(keys) {
   if (!plain.length) return { kind: 'keys', to: mods[0] ?? null, toMods: [] }
   return { kind: 'keys', to: plain[plain.length - 1], toMods: [...new Set(mods.map(modName))] }
 }
-const complete = (a) => !!({ keys: a.to, app: a.app, media: a.media, shell: a.shell })[a.kind]
+const complete = (a) => !!({ keys: a.to, app: a.app, media: a.media, text: a.text, shell: a.shell })[a.kind]
 
 function view(a) {
   switch (a?.kind) {
     case 'keys': { const t = combo(a.toMods ?? [], a.to); return { text: `sends ${t}`, short: a.toMods?.length ? t : keyName(a.to), glyph: a.toMods?.length ? icon('keyboard') : `<span>${esc(glyph(a.to))}</span>`, cap: esc(t) } }
     case 'app': return { text: `opens ${a.app}`, short: a.app, glyph: appIcon(a.app), cap: appIcon(a.app) }
     case 'media': { const m = MEDIA.find((x) => x.label === a.media); return { text: m.label, short: m.label, glyph: icon(m.icon), cap: icon(m.icon) } }
+    case 'text': { const p = a.text.length > 26 ? a.text.slice(0, 26) + '…' : a.text; return { text: `types "${p}"`, short: `"${p}"`, glyph: icon('text'), cap: 'Aa' } }
     case 'shell': return { text: 'runs a command', short: COMMANDS.find((c) => c[1] === a.shell)?.[0] ?? a.shell, glyph: icon('terminal'), cap: '›_' }
     default: return { text: 'custom', short: a?.label || 'Custom', glyph: icon('cursor'), cap: '•' }
   }
@@ -238,9 +240,10 @@ function renderActions() {
   } else {
     // Save is ready once there's something to save, or when an existing mapping was cleared (Save removes it).
     const p = pair(), removing = !p && draft.editing && !hasChoice() && !draft.dual
+    const has = hasChoice() || (p && draft.dual)
     html = `<button class="btn icon-btn" data-back title="Back: choose different keys" aria-label="Back">${icon('back')}</button>
-      ${hasChoice() || (p && draft.dual) ? '<button class="btn quiet" data-unmap title="Clear what it does and choose again">Clear mapping</button>'
-        : `<button class="btn btn-target" data-tab="${draft.tab}" title="Open an app, media keys, run a command, or common shortcuts">${icon('plus')}More actions</button>`}${cancel}
+      ${has ? `<button class="btn btn-target" data-tab="${draft.tab}" title="Edit what it does">${icon(TABS.find((t) => t[0] === draft.tab)?.[2] ?? 'plus')}Edit</button><button class="btn quiet" data-unmap title="Clear what it does and choose again">Clear mapping</button>`
+        : `<button class="btn btn-target" data-tab="${draft.tab}" title="Open an app, media keys, type text, run a command, or common shortcuts">${icon('plus')}More actions</button>`}${cancel}
       <button class="btn btn-target" data-save ${p || removing ? '' : 'disabled'} title="${removing ? 'Remove this mapping' : 'Save this mapping and switch Karabiner back on'}">Save</button>`
   }
   // Rebuild only on change: replacing a button between mouse-down and mouse-up cancels the click.
@@ -255,11 +258,15 @@ function renderRecipe() {
   const keys = b ? bindingChips(b, 'bind')
     : draft.keys.length ? draft.keys.map((k) => kc(glyph(k), 'bind')).join('')
     : '<span class="kc empty bind">?</span>'
-  const chip = (a, cls) => {
+  const chip = (a, cls, editable = false) => {
     a = solid(a)
     if (!a || !complete(a)) return '<span class="kc empty target">?</span>'
-    if (a.kind === 'keys') return [...sortMods(a.toMods ?? []).map((m) => GLYPHS[m]), glyph(a.to)].map((g) => kc(g, cls)).join('')
-    const v = view(a); return `<span class="pill ${cls}">${a.kind === 'app' ? appIcon(a.app) : v.glyph}${esc(v.short)}</span>`
+    const editAttr = editable ? ` data-tab="${tabOf(a)}" role="button" tabindex="0" title="Click to edit"` : ''
+    if (a.kind === 'keys') {
+      const inner = [...sortMods(a.toMods ?? []).map((m) => GLYPHS[m]), glyph(a.to)].map((g) => kc(g, cls)).join('')
+      return editable ? `<span class="recipe-edit" ${editAttr}>${inner}</span>` : inner
+    }
+    const v = view(a); return `<span class="pill ${cls}${editable ? ' recipe-edit' : ''}"${editAttr}>${a.kind === 'app' ? appIcon(a.app) : v.glyph}${esc(v.short)}</span>`
   }
   let what
   if (stage === 'mapping' && canHold(b)) {
@@ -273,7 +280,7 @@ function renderRecipe() {
   } else {
     const c = context(), now = !complete(solid(draft.action)) && c.current
     what = now ? chip(c.current.action, 'current') + (c.current.hold ? `<span class="dot">·</span><span class="tag">hold</span>${chip(c.current.hold, 'current')}` : '') + '<span class="tag">mapped now</span>'
-      : chip(draft.action, 'target')
+      : chip(draft.action, 'target', true)
   }
   const html = `<span class="side">${keys}</span><span class="arrow">→</span><span class="side">${what}</span>`
   if (html !== renderRecipe.last) { renderRecipe.last = html; el.innerHTML = html } // see renderActions
@@ -291,6 +298,33 @@ function renderLayerList(c) {
 }
 
 // ---------- Panel under the keyboard ----------
+const TEXT_MODS = [['ctrl', '⌃', 'Ctrl'], ['opt', '⌥', 'Opt'], ['shift', '⇧', 'Shift'], ['cmd', '⌘', 'Cmd']]
+const TEXT_KEYS = [
+  ['tab', '⇥ Tab'], ['enter', '↩ Return'], ['esc', '⎋ Esc'], ['space', '␣ Space'],
+  ['backspace', '⌫'], ['delete', '⌦'], ['left', '←'], ['up', '↑'], ['down', '↓'], ['right', '→'],
+]
+const CODE_TO_TOKEN = {
+  return_or_enter: 'enter', delete_or_backspace: 'backspace', delete_forward: 'delete',
+  escape: 'esc', spacebar: 'space', up_arrow: 'up', down_arrow: 'down', left_arrow: 'left', right_arrow: 'right',
+  hyphen: '-', equal_sign: '=', open_bracket: '[', close_bracket: ']', backslash: '\\',
+  semicolon: ';', quote: "'", comma: ',', period: '.', slash: '/', grave_accent_and_tilde: '`',
+}
+function insertTextToken(keyLabel, mods = [...textMods]) {
+  const ta = $('text-snippet')
+  const val = ta ? ta.value : (draft.action.kind === 'text' ? draft.action.text ?? '' : '')
+  const start = ta ? ta.selectionStart : val.length
+  const end = ta ? ta.selectionEnd : start
+  const ordered = ['ctrl', 'opt', 'shift', 'cmd'].filter((m) => mods.includes(m))
+  const token = `{${ordered.length ? ordered.join('+') + '+' : ''}${keyLabel}}`
+  const next = val.slice(0, start) + token + val.slice(end)
+  draft.action = { kind: 'text', text: next, mode: draft.action.kind === 'text' ? (draft.action.mode ?? 'type') : 'type' }
+  textMods.clear()
+  renderPanel()
+  const el = $('text-snippet')
+  if (el) { const pos = start + token.length; el.focus(); el.setSelectionRange(pos, pos) }
+  renderRecipe(); renderActions()
+}
+
 function renderPanel() {
   if (mode === 'test') return renderLayerList(context())
   const status = paused === true ? '<span class="status"><i></i>Karabiner paused</span>'
@@ -314,6 +348,24 @@ function renderPanel() {
       <div class="app-grid">${list.map((n) => `<button class="app-tile" data-app="${esc(n)}" ${pressed(a.app === n)}>${appIcon(n)}<span>${esc(n)}</span></button>`).join('') || '<p class="pane-hint">No apps match</p>'}</div>`
   } else if (draft.tab === 'media') {
     pane = `<div class="media-grid">${MEDIA.map((m) => `<button class="media-key" data-media="${esc(m.label)}" ${pressed(a.media === m.label)}>${icon(m.icon)}<span>${esc(m.label)}</span></button>`).join('')}</div>`
+  } else if (draft.tab === 'text') {
+    const tMode = a.kind === 'text' ? (a.mode ?? 'type') : 'type'
+    pane = `<div class="text-toolbar">
+        <div class="text-mod-bar" role="group" aria-label="Modifiers for next key">
+          ${TEXT_MODS.map(([id, g, lbl]) => `<button class="chip mod-chip" type="button" data-text-mod="${id}" ${pressed(textMods.has(id))} title="Toggle ${lbl} for the next key you click or press">${g} ${lbl}</button>`).join('')}
+        </div>
+        <div class="text-key-bar" role="group" aria-label="Insert special key">
+          ${TEXT_KEYS.map(([id, lbl]) => `<button class="chip key-chip" type="button" data-insert-key="${id}">${esc(lbl)}</button>`).join('')}
+        </div>
+      </div>
+      <textarea class="field text-area" id="text-snippet" rows="3" placeholder="Type text, toggle ⌘/⌥/⌃/⇧ and press a key, or write {cmd+v}, {opt+tab}, {enter}...">${esc(a.kind === 'text' ? a.text ?? '' : '')}</textarea>
+      <div class="text-controls">
+        <div class="text-modes" role="group" aria-label="Insert method">
+          <button class="chip" type="button" data-text-mode="type" ${pressed(tMode === 'type')} title="Emits a native Karabiner key_code sequence for every character and chord">Mimic keypresses</button>
+          <button class="chip" type="button" data-text-mode="paste" ${pressed(tMode === 'paste')} title="Copies to clipboard and pastes with ⌘V (supports emojis/non-ASCII)">Paste (instant)</button>
+        </div>
+        <button class="btn btn-primary" type="button" data-add-text>Done</button>
+      </div>`
   } else {
     pane = `<div class="chips">${COMMANDS.map(([label, cmd], i) => `<button class="chip" data-command="${i}" ${pressed(a.shell === cmd)}>${esc(label)}</button>`).join('')}</div>
       <div class="command"><input class="field mono" id="shell" placeholder="Any shell command, e.g. open -a Notes" spellcheck="false" value="${esc(a.kind === 'shell' ? a.shell ?? '' : '')}">
@@ -345,6 +397,10 @@ function renderPanel() {
   paneEl.innerHTML = pane
   const search = $('app-search')
   if (search && focusSearch) { search.focus(); search.setSelectionRange(99, 99); focusSearch = false }
+  const ta = $('text-snippet')
+  if (ta && focusText) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); focusText = false }
+  const sh = $('shell')
+  if (sh && focusShell) { sh.focus(); sh.setSelectionRange(sh.value.length, sh.value.length); focusShell = false }
 }
 
 // ---------- Side panel ----------
@@ -358,9 +414,36 @@ function renderDrawer() {
       <button class="remove" data-remove="${e.id}" title="Remove" aria-label="Remove ${esc(model.bindingLabel(e.binding))}">−</button></div>`
   }).join('') : `<div class="list-empty">No mappings yet.<br>Turn on <b>Configure</b> to add one.</div>`
   $('drawer').querySelector('.drawer-head strong').textContent = appScope ? `Mappings in ${appScope.name}` : 'Mappings for all apps'
-  const others = model.rules().filter((r) => !r.description?.startsWith(model.TAG))
+  const others = model.rules().map((r, i) => ({ r, i })).filter(({ r }) => !r.description?.startsWith(model.TAG))
   $('adv-summary').textContent = `Advanced rules (${others.length})`
-  $('others').innerHTML = others.map((r) => `<li>${esc(r.description || 'Untitled rule')}</li>`).join('') || '<li>None</li>'
+  $('others').innerHTML = others.map(({ r, i }) => `<li class="adv-item"><button type="button" class="adv-btn" data-edit-json="${i}"><span>${esc(r.description || 'Untitled rule')}</span><span class="adv-edit">Edit JSON</span></button></li>`).join('') || '<li>None</li>'
+}
+
+let jsonEditIndex = null
+const JSON_TEMPLATE = {
+  description: 'Custom rule',
+  manipulators: [
+    {
+      type: 'basic',
+      from: { key_code: 'f3' },
+      to: [{ shell_command: "printf '%s' 'Hello!' | pbcopy && osascript -e 'tell application \"System Events\" to keystroke \"v\" using command down'" }],
+    },
+  ],
+}
+function openJsonModal(index = null) {
+  jsonEditIndex = index
+  const rule = index === null ? JSON_TEMPLATE : model.rules()[index]
+  if (!rule) return
+  $('json-title').textContent = index === null ? 'New JSON rule' : `Edit: ${rule.description || 'Untitled rule'}`
+  $('json-editor').value = JSON.stringify(rule, null, 2)
+  $('json-error').hidden = true
+  $('json-delete').hidden = index === null
+  $('json-modal').hidden = false
+  $('json-editor').focus()
+}
+function closeJsonModal() {
+  $('json-modal').hidden = true
+  jsonEditIndex = null
 }
 // ---------- App row (toolbar, top right): All apps, each app with its own mappings, + to add one ----------
 function renderAppBar() {
@@ -424,7 +507,7 @@ function postToolbarControls() {
 window.addEventListener('resize', postToolbarControls)
 
 // ---------- Configure flow ----------
-function resetDraft() { draft = blankDraft(); stage = 'binding'; cap = null; appFilter = ''; render() }
+function resetDraft() { draft = blankDraft(); stage = 'binding'; cap = null; appFilter = ''; textMods.clear(); render() }
 function goMapping() {
   const b = toBinding(draft.keys)
   if (!b) return
@@ -432,6 +515,13 @@ function goMapping() {
   const existing = model.entries().find((e) => e.id === model.bindingId(b))
   if (existing && !draft.editing) Object.assign(draft, fromEntry(existing))
   stage = 'mapping'
+  textMods.clear()
+  if (existing && draft.tab !== 'keys') {
+    sheetOpen = true
+    focusSearch = draft.tab === 'app'
+    focusText = draft.tab === 'text'
+    focusShell = draft.tab === 'shell'
+  }
   render()
 }
 // Something was chosen: show it and wait for Save. With Hold on, choosing the Tap moves on to the Hold.
@@ -443,6 +533,7 @@ function chosen() {
 function clearMapping() {
   const { action, tab, dual, slot, alt } = blankDraft()
   Object.assign(draft, { action, tab, dual, slot, alt })
+  textMods.clear()
   render()
 }
 async function startEdit(id) {
@@ -452,6 +543,11 @@ async function startEdit(id) {
   if (!e) return
   draft = { ...blankDraft(), keys: bindingKeys(e.binding), ...fromEntry(e) }
   stage = 'mapping'
+  textMods.clear()
+  sheetOpen = draft.tab !== 'keys'
+  focusSearch = draft.tab === 'app'
+  focusText = draft.tab === 'text'
+  focusShell = draft.tab === 'shell'
   render()
 }
 function captureDown(code) {
@@ -547,7 +643,7 @@ function undo() {
 
 // ---------- Events ----------
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('button, [data-edit], [data-slot]')
+  const t = e.target.closest('button, [data-edit], [data-slot], [data-tab]')
   if (!t) return
   const d = t.dataset
   if ('undo' in d) return undo()
@@ -592,8 +688,8 @@ document.addEventListener('click', (e) => {
   if ('done' in d) { const [m, ...rest] = sortMods(draft.action.toMods); draft.action = { kind: 'keys', to: 'left_' + m, toMods: rest }; return chosen() }
   if ('sheet' in d) { sheetOpen = !sheetOpen; return render() }
   if (d.tab) {
-    if (d.tab !== draft.tab) { draft.tab = d.tab; draft.action = d.tab === 'keys' ? blankDraft().action : { kind: d.tab } }
-    sheetOpen = true; focusSearch = d.tab === 'app'
+    if (d.tab !== draft.tab) { draft.tab = d.tab; draft.action = d.tab === 'keys' ? blankDraft().action : { kind: d.tab }; textMods.clear() }
+    sheetOpen = true; focusSearch = d.tab === 'app'; focusText = d.tab === 'text'; focusShell = d.tab === 'shell'
     return render()
   }
   if (d.preset) { const [, mods, key] = PRESETS[d.preset]; draft.action = { kind: 'keys', to: key, toMods: mods }; return chosen() }
@@ -601,17 +697,118 @@ document.addEventListener('click', (e) => {
   if (d.media) { draft.action = { kind: 'media', media: d.media }; return chosen() }
   if (d.command) { draft.action = { kind: 'shell', shell: COMMANDS[d.command][1] }; return chosen() }
   if ('addShell' in d) { const s = $('shell').value.trim(); if (!s) return toast('Type a command first'); draft.action = { kind: 'shell', shell: s }; return chosen() }
+  if (d.textMod) {
+    const ta = $('text-snippet')
+    const start = ta?.selectionStart ?? 0, end = ta?.selectionEnd ?? 0
+    if (ta) draft.action = { kind: 'text', text: ta.value, mode: draft.action.kind === 'text' ? (draft.action.mode ?? 'type') : 'type' }
+    if (textMods.has(d.textMod)) textMods.delete(d.textMod); else textMods.add(d.textMod)
+    renderPanel()
+    const el = $('text-snippet')
+    if (el) { el.focus(); el.setSelectionRange(start, end) }
+    return
+  }
+  if (d.insertKey) return insertTextToken(d.insertKey)
+  if (d.textMode) {
+    const ta = $('text-snippet')
+    const start = ta?.selectionStart ?? 0, end = ta?.selectionEnd ?? 0
+    const cur = ta?.value ?? (draft.action.kind === 'text' ? draft.action.text ?? '' : '')
+    draft.action = { kind: 'text', text: cur, mode: d.textMode }
+    renderPanel(); renderRecipe(); renderActions()
+    const el = $('text-snippet')
+    if (el) { el.focus(); el.setSelectionRange(start, end) }
+    return
+  }
+  if ('addText' in d) {
+    const txt = $('text-snippet')?.value ?? ''
+    if (!txt) return toast('Type a sentence or snippet first')
+    const tMode = draft.action.kind === 'text' ? (draft.action.mode ?? 'type') : 'type'
+    draft.action = { kind: 'text', text: txt, mode: tMode }
+    return chosen()
+  }
+  if ('newJson' in d) return openJsonModal(null)
+  if ('editJson' in d) return openJsonModal(Number(d.editJson))
+  if ('jsonClose' in d) return closeJsonModal()
+  if ('jsonDelete' in d) {
+    if (jsonEditIndex === null) return closeJsonModal()
+    snapshot(); model.rules().splice(jsonEditIndex, 1); dirty = true
+    closeJsonModal(); render(); toast('Rule deleted', true)
+    if (mode !== 'configure') void save(true)
+    return
+  }
+})
+document.addEventListener('dblclick', (e) => {
+  const k = e.target.closest('.key[data-code]')
+  if (!k || mode !== 'configure' || stage !== 'binding') return
+  if (!draft.keys.includes(k.dataset.code)) draft.keys = [k.dataset.code]
+  goMapping()
 })
 document.addEventListener('input', (e) => {
   if (e.target.id === 'app-search') { appFilter = e.target.value; focusSearch = true; renderPanel() }
   if (e.target.id === 'pop-search') renderAppPop()
+  if (e.target.id === 'text-snippet') {
+    draft.action = { kind: 'text', text: e.target.value, mode: draft.action.kind === 'text' ? (draft.action.mode ?? 'type') : 'type' }
+    renderRecipe(); renderActions()
+  }
+  if (e.target.id === 'shell') {
+    draft.action = { kind: 'shell', shell: e.target.value }
+    renderRecipe(); renderActions()
+  }
 })
 document.addEventListener('keydown', (e) => {
+  if (e.target.id === 'text-snippet') {
+    if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault(); e.stopPropagation()
+      const mods = e.shiftKey ? [...new Set([...textMods, 'shift'])] : [...textMods]
+      return insertTextToken('tab', mods)
+    }
+    if (textMods.size > 0) {
+      const code = toKeyCode(e.code)
+      if (code && !isModifierKey(code)) {
+        e.preventDefault(); e.stopPropagation()
+        const mods = [...new Set([
+          ...textMods,
+          ...(e.ctrlKey ? ['ctrl'] : []),
+          ...(e.altKey ? ['opt'] : []),
+          ...(e.shiftKey ? ['shift'] : []),
+          ...(e.metaKey ? ['cmd'] : []),
+        ])]
+        return insertTextToken(CODE_TO_TOKEN[code] ?? code, mods)
+      }
+    }
+  }
   if (e.target.id === 'shell' && e.key === 'Enter') { e.preventDefault(); $('shell').nextElementSibling.click() }
   if (e.target.id === 'pop-search' && e.key === 'Escape') setAppPop(false)
   if (e.target.id === 'pop-search' && e.key === 'Enter') $('pop-grid').querySelector('[data-pick-app]')?.click()
+  if (!$('json-modal').hidden && e.key === 'Escape') { e.preventDefault(); closeJsonModal() }
 }, true)
-document.addEventListener('pointerdown', (e) => { if (!$('app-pop').hidden && !e.target.closest('#app-pop, [data-add-app]')) setAppPop(false) })
+document.addEventListener('pointerdown', (e) => {
+  if (!$('app-pop').hidden && !e.target.closest('#app-pop, [data-add-app]')) setAppPop(false)
+  if (e.target === $('json-modal')) closeJsonModal()
+})
+$('json-form').onsubmit = (e) => {
+  e.preventDefault()
+  let parsed
+  try {
+    parsed = JSON.parse($('json-editor').value)
+  } catch (err) {
+    $('json-error').textContent = 'Invalid JSON: ' + err.message
+    $('json-error').hidden = false
+    return
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.manipulators)) {
+    $('json-error').textContent = 'Rule must be a JSON object with a "manipulators" array.'
+    $('json-error').hidden = false
+    return
+  }
+  snapshot()
+  if (jsonEditIndex === null) model.rules().push(parsed)
+  else model.rules()[jsonEditIndex] = parsed
+  dirty = true
+  closeJsonModal()
+  render()
+  toast('JSON rule saved', true)
+  if (mode !== 'configure') void save(true)
+}
 
 // Mouse (Test): press and hold a key to see its layer.
 document.addEventListener('pointerdown', (e) => {

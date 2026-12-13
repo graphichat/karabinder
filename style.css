@@ -402,10 +402,10 @@ img.app-icon { background: none }
 .sheet-grab { display: block; width: 38px; height: 5px; padding: 0; margin: 0 auto 8px; border: 0; border-radius: 3px; background: var(--tertiary); cursor: pointer }
 .sheet-grab::before { content: ""; display: block; height: 18px; margin-top: -8px } /* bigger hit area */
 .sheet-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px }
-.sheet-head .segmented { width: 420px; margin: 0; position: relative }
+.sheet-head .segmented { width: min(500px, 100%); margin: 0; position: relative }
 /* One pill slides under the chosen tab. */
 .sheet-head .segmented::before {
-  content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 10px) / 4); border-radius: 6px;
+  content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 12px) / 5); border-radius: 6px;
   background: var(--group); box-shadow: 0 1px 2px rgb(0 0 0 / .14), 0 0 0 .5px rgb(0 0 0 / .05);
   translate: calc(var(--i, 0) * (100% + 2px)) 0; transition: translate .3s cubic-bezier(.3, .7, .3, 1);
 }
@@ -413,7 +413,7 @@ img.app-icon { background: none }
 .sheet-head .segmented button { position: relative; transition: color .2s }
 .sheet-head .segmented button[aria-pressed="true"] { background: none; box-shadow: none }
 .head-end { display: flex; justify-content: flex-end; align-items: center; gap: 14px }
-.sheet-body { height: 300px; overflow: hidden; transition: height .34s cubic-bezier(.2, .8, .2, 1) }
+.sheet-body { height: 300px; overflow-y: auto; transition: height .34s cubic-bezier(.2, .8, .2, 1) }
 .panel.sheet-hidden { display: none } /* Mapping before More: no sheet at all, so nothing can flash */
 .sheet .pane { margin-top: 16px; animation: none }
 .sheet .pane.swap { animation: pane-in .26s cubic-bezier(.2, .8, .2, 1) }
@@ -433,3 +433,41 @@ html.in-app::-webkit-scrollbar { display: none }
 .key.current .legend { color: var(--target) }
 
 @media (max-width: 860px) { .toolbar { grid-template-columns: auto 1fr } .toolbar-center { display: none } .media-grid { grid-template-columns: repeat(3, 1fr) } }
+
+/* Text snippet tab */
+.recipe-edit { cursor: pointer }
+.recipe-edit:hover { filter: brightness(1.08) }
+.text-toolbar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px }
+.text-mod-bar, .text-key-bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center }
+.mod-chip, .key-chip { height: 26px; padding: 0 9px; font-size: 12px }
+.text-area { height: auto; min-height: 86px; padding: 10px 12px; resize: vertical; font: inherit; line-height: 1.45 }
+.text-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap }
+.text-modes { display: flex; gap: 8px; flex-wrap: wrap }
+
+/* Advanced JSON rules in drawer + modal */
+.adv-actions { margin: 8px 0 0 }
+.adv-item { padding: 0 !important }
+.adv-btn {
+  width: 100%; border: 0; background: none; padding: 9px 12px; text-align: left; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--secondary); font: inherit;
+}
+.adv-btn:hover { background: var(--fill); color: var(--text) }
+.adv-edit { font-size: 11.5px; color: var(--accent); opacity: 0; transition: opacity .15s; flex-shrink: 0 }
+.adv-btn:hover .adv-edit, .adv-btn:focus-visible .adv-edit { opacity: 1 }
+
+.modal-backdrop[hidden] { display: none }
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px;
+  background: rgb(0 0 0 / .38); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.json-dialog {
+  width: min(680px, 100%); padding: 18px; border-radius: 16px; background: var(--group);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / .5), 0 0 0 .5px var(--hairline); display: flex; flex-direction: column; gap: 10px;
+}
+.json-head { display: flex; align-items: center; justify-content: space-between }
+.json-editor { height: auto; min-height: 280px; padding: 10px 12px; resize: vertical; line-height: 1.45; font-size: 12.5px }
+.json-error { margin: 0; font-size: 12.5px; color: #ff453a }
+.json-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px }
+.json-foot .spacer { flex: 1 }
+.btn.danger { color: #ff453a; background: rgb(255 69 58 / .12) }
+.btn.danger:hover { background: rgb(255 69 58 / .2) }

@@ -67,6 +67,19 @@ assert(model.rules().findIndex((r) => r.description.endsWith('Notes')) > model.r
 
 model.set({ keys: ['z', 'x'], mods: [] }, { kind: 'keys', to: 'delete_or_backspace', toMods: [] })
 model.set({ keys: ['j'], mods: ['control'] }, { kind: 'app', app: 'Safari' })
+
+// Text snippet actions (native key_code sequence with modifiers/special keys and paste mode round-trip cleanly)
+model.set({ keys: ['f3'], mods: [] }, { kind: 'text', text: "Hello, it's a \"long\" sentence!", mode: 'paste' })
+model.set({ keys: ['f4'], mods: [] }, { kind: 'text', text: 'Hi {tab}{cmd+a}{opt+tab}{ctrl+shift+left}{enter}Done{esc}', mode: 'type' })
+const f3 = model.entries().find((e) => e.id === 'f3'), f4 = model.entries().find((e) => e.id === 'f4')
+assert.equal(f3.action.kind, 'text'); assert.equal(f3.action.mode, 'paste'); assert.equal(f3.action.text, "Hello, it's a \"long\" sentence!")
+assert.equal(f4.action.kind, 'text'); assert.equal(f4.action.mode, 'type'); assert.equal(f4.action.text, 'Hi {tab}{cmd+a}{opt+tab}{ctrl+shift+left}\nDone{esc}')
+const f4Rule = model.rules().find((r) => r.description.startsWith(`${model.TAG}F4 →`))
+assert(f4Rule.manipulators[0].to.some((e) => e.key_code === 'tab' && !e.modifiers))
+assert(f4Rule.manipulators[0].to.some((e) => e.key_code === 'a' && e.modifiers?.[0] === 'left_command'))
+assert(f4Rule.manipulators[0].to.some((e) => e.key_code === 'tab' && e.modifiers?.[0] === 'left_option'))
+assert(f4Rule.manipulators[0].to.some((e) => e.key_code === 'left_arrow' && e.modifiers?.includes('left_control') && e.modifiers?.includes('left_shift')))
+
 const tmp = path.join(os.tmpdir(), 'karabinder-lint.json')
 fs.writeFileSync(tmp, JSON.stringify({ title: 'Karabinder check', rules: model.rules().filter((r) => r.description.startsWith(model.TAG)) }, null, 2))
 console.log(execFileSync('/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli', ['--lint-complex-modifications', tmp], { encoding: 'utf8' }).trim())
