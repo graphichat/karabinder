@@ -203,9 +203,10 @@ function renderStage() {
   $('colour-key').innerHTML = items.map(([k, t]) => `<span><i class="sk ${k}"></i>${t}</span>`).join('')
 }
 
-// One row of buttons under the keyboard. Configure makes one mapping, then Save or Cancel ends it:
+// One row of buttons under the keyboard. Configure makes any number of mappings: Save adds one and goes
+// back to Binding for the next; Done writes them all and switches Karabiner back on.
 //   Test:    [Mappings n]  Configure
-//   Binding: Clear  Set mapping                 | Cancel
+//   Binding: Clear  Set mapping                 | Discard all (once something changed)  Done
 //   Mapping: ‹  + (until something is chosen) or Clear mapping | Cancel  Save
 // + raises the sheet with Keys / App / Media / Command.
 const modOnly = (a) => a.kind === 'keys' && !a.to && a.toMods?.length
@@ -239,19 +240,21 @@ function renderActions() {
   const n = model.entries().length
   const list = (label) => `<button class="btn" data-drawer title="Your mappings: click one to edit it" aria-label="Your mappings (${n})">${icon('sidebar')}${label}${n ? `<span class="count">${n}</span>` : ''}</button>`
   const div = '<span class="divider"></span>'
-  const cancel = `${div}<button class="btn quiet" data-cancel title="Discard this mapping and switch Karabiner back on">Cancel</button>`
+  const cancel = `${div}<button class="btn quiet" data-drop title="Drop this mapping and choose other keys">Cancel</button>`
   let html
   if (mode !== 'configure') html = `${list('Mappings')}<button class="btn btn-bind" data-configure title="Add or edit a mapping. Karabiner pauses while you do">Configure</button>`
   else if (stage === 'binding') {
     html = `<button class="btn quiet" data-clear ${draft.keys.length ? '' : 'disabled'}>Clear</button>
-      <button class="btn btn-primary" data-next ${toBinding(draft.keys) ? '' : 'disabled'} title="Choose what these keys do">Set mapping</button>${cancel}`
+      <button class="btn btn-primary" data-next ${toBinding(draft.keys) ? '' : 'disabled'} title="Choose what these keys do">Set mapping</button>${div}
+      ${dirty ? '<button class="btn quiet" data-cancel title="Throw away every change since Configure started and switch Karabiner back on">Discard all</button>' : ''}
+      <button class="btn btn-bind" data-done title="Save your mappings and switch Karabiner back on">Done</button>`
   } else {
     // Save is ready once there's something to save, or when an existing mapping was cleared (Save removes it).
     const p = pair(), removing = !p && draft.editing && !hasChoice() && !draft.dual
     html = `<button class="btn icon-btn" data-back title="Back: choose different keys" aria-label="Back">${icon('back')}</button>
       ${hasChoice() || (p && draft.dual) ? '<button class="btn quiet" data-unmap title="Clear what it does and choose again">Clear mapping</button>'
         : `<button class="btn btn-target" data-tab="${draft.tab}" title="Open an app, media keys, run a command, or common shortcuts">${icon('plus')}More actions</button>`}${cancel}
-      <button class="btn btn-target" data-save ${p || removing ? '' : 'disabled'} title="${removing ? 'Remove this mapping' : 'Save this mapping and switch Karabiner back on'}">Save</button>`
+      <button class="btn btn-target" data-save ${p || removing ? '' : 'disabled'} title="${removing ? 'Remove this mapping' : 'Keep this mapping and make another. Done switches Karabiner back on'}">Save</button>`
   }
   // Rebuild only on change: replacing a button between mouse-down and mouse-up cancels the click.
   if (html !== renderActions.last) { renderActions.last = html; $('stage-actions').innerHTML = html }
@@ -419,7 +422,7 @@ function render() {
   $('panel').className = !sheet ? 'panel' : sheetOpen ? 'panel sheet open' : 'panel sheet-hidden'
   document.body.dataset.mode = sheet ? 'mapping' : mode
   $('profile').disabled = mode === 'configure'
-  $('profile').parentElement.title = mode === 'configure' ? 'Save or Cancel first to switch profiles' : 'The Karabiner profile you are editing'
+  $('profile').parentElement.title = mode === 'configure' ? 'Press Done first to switch profiles' : 'The Karabiner profile you are editing'
   renderKeyboard(); renderStage(); renderPanel(); renderDrawer()
   postToolbarControls()
 }
@@ -480,8 +483,29 @@ function finishCapture() {
   if (stage === 'binding') { draft.keys = keys; goMapping() } else { draft.action = actionFromKeys(keys); chosen() }
 }
 
-// Save (and closing the window) keeps the mapping, or removes an existing one that was cleared;
-// Cancel ({ discard }) throws away everything changed since Configure started. Either way Karabiner comes back on.
+// Puts the mapping being made into the profile (or removes an existing one that was cleared), in memory
+// until Done. Returns what changed, for the toast, or '' when there was nothing to keep.
+function commitDraft() {
+  const b = toBinding(draft.keys)
+  const p = stage === 'mapping' && pair()
+  const removing = !p && stage === 'mapping' && draft.editing && !hasChoice() && !draft.dual
+  if (!p && !removing) return ''
+  snapshot()
+  if (draft.editing && (removing || draft.editing !== model.bindingId(b))) model.remove(draft.editing)
+  dirty = true
+  if (removing) return `${model.bindingLabel(b)} mapping removed. `
+  model.set(b, p.tap, p.hold)
+  return `${model.bindingLabel(b)} → ${view(p.tap).short}${p.hold ? ` · hold ${view(p.hold).short}` : ''} saved. `
+}
+// Save: keep this mapping and stay in Configure for the next one.
+function saveOne() {
+  const done = commitDraft()
+  resetDraft()
+  toast(`${done}Add another, or Done to switch Karabiner on.`, true)
+}
+
+// Done (and closing the window) keeps the mapping being made and writes everything;
+// Discard all ({ discard }) throws away everything changed since Configure started. Either way Karabiner comes back on.
 async function setMode(next, { discard = false } = {}) {
   if (next === mode) return
   held.clear(); cap = null
@@ -491,17 +515,7 @@ async function setMode(next, { discard = false } = {}) {
     try { await api('POST', '/api/pause', { paused: true }); paused = true } catch { paused = false }
     render()
   } else {
-    const b = toBinding(draft.keys)
-    const p = !discard && stage === 'mapping' && pair()
-    let done = ''
-    if (p) {
-      if (draft.editing && draft.editing !== model.bindingId(b)) model.remove(draft.editing)
-      model.set(b, p.tap, p.hold); dirty = true
-      done = `${model.bindingLabel(b)} → ${view(p.tap).short}${p.hold ? ` · hold ${view(p.hold).short}` : ''} saved. `
-    } else if (!discard && stage === 'mapping' && draft.editing && !hasChoice() && !draft.dual) {
-      model.remove(draft.editing); dirty = true
-      done = `${model.bindingLabel(b)} mapping removed. `
-    }
+    const done = discard ? '' : commitDraft()
     if (discard) { const s = $('scope').value; pickProfile(profile.name); $('scope').value = s }
     else if (dirty) await save()
     try { await api('POST', '/api/pause', { paused: false }) } catch (e) { toast('Couldn’t resume Karabiner: ' + e.message) }
@@ -591,7 +605,9 @@ document.addEventListener('click', (e) => {
     return chosen()
   }
   if ('configure' in d) return void setMode(mode === 'configure' ? 'test' : 'configure')
-  if ('save' in d) return void setMode('test')
+  if ('save' in d) return saveOne()
+  if ('done' in d) return void setMode('test')
+  if ('drop' in d) return resetDraft()
   if ('cancel' in d) return void setMode('test', { discard: true })
   if ('drawer' in d) return setDrawer(!drawerOpen)
   if ('next' in d) return goMapping()

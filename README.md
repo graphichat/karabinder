@@ -65,7 +65,9 @@ again. Your mappings live in Karabiner's own settings, so they carry over. The v
 1. **Configure** pauses Karabiner, so your keys reach the editor unchanged.
 2. **Binding:** press what you'll type: one key, a modifier + key, or two keys together. Then **Set mapping**.
 3. **Mapping:** press what it should do, or **More actions** for an app, a media key or a command.
-   **Save** writes it and switches Karabiner back on. **Cancel** throws it away.
+   **Save** keeps it and goes back to Binding for the next one; **Cancel** drops just this one.
+4. **Done** writes every mapping you made and switches Karabiner back on. **Discard all** throws the
+   session away.
 
 Pausing selects a profile called "Karabinder (paused)", an empty copy of yours, and switches back when
 you're done. If the app ever quits while paused, it switches back the next time it starts; or pick your
