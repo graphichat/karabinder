@@ -156,6 +156,10 @@ body[data-mode="mapping"] .stage-hint { color: var(--target) }
 /* Configure: keys you press (teal) → what it does (orange), under the keyboard. */
 .recipe { display: none; align-items: center; justify-content: center; gap: 12px; height: 34px }
 body[data-mode="configure"] .recipe, body[data-mode="mapping"] .recipe { display: flex; animation: fade-in .3s ease }
+body[data-mode="drill"] .stage-hint { font-size: 14px; color: var(--secondary) }
+.drill-do { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; font-size: 18px; color: var(--secondary) }
+.drill-do .tag { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px }
+.row-map .stat { flex: none; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--secondary) }
 .recipe .side { display: inline-flex; align-items: center; gap: 5px }
 .recipe .arrow { color: var(--secondary); font-size: 18px }
 .recipe .plus { color: var(--secondary); font-size: 13px }

@@ -69,6 +69,18 @@ again. Your mappings live in Karabiner's own settings, so they carry over. The v
 4. **Done** writes every mapping you made and switches Karabiner back on. **Discard all** throws the
    session away.
 
+## Are your shortcuts paying off?
+
+- **Usage counts:** the Mappings sheet shows how often each mapping fired (`12×`), so you can drop the
+  ones you never use. Each Karabinder rule also runs a tiny `echo` into
+  `~/.config/karabiner/karabinder-usage.log` when it fires, which is one short process per mapped keypress.
+  Rules start counting the next time you press Done. A mapping showing `–` is an older plain remap that
+  can't run a command; open it and Save to start counting it.
+- **Practice:** in Test, press **Practice**. It shows what a mapping does (say ⌘C), you press the keys you
+  mapped to it, and it times you. Miss twice and it shows the keys. The Mappings sheet then shows your
+  average for the first five tries next to your last five (`1.40s → 0.62s`). It practises key mappings
+  only: the page can't see an app open or a command run, and window shortcuts like ⌘W are left out.
+
 Pausing selects a profile called "Karabinder (paused)", an empty copy of yours, and switches back when
 you're done. If the app ever quits while paused, it switches back the next time it starts; or pick your
 profile from Karabiner's menu bar icon.

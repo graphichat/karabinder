@@ -28,7 +28,10 @@ const fnDel = model.rules().find((r) => r.description.includes('fn⌫')).manipul
 assert.deepEqual(fnDel.from.modifiers.mandatory, ['fn']); assert.deepEqual(fnDel.to[0].modifiers, ['left_option'])
 model.remove('delete_or_backspace')
 for (const id of ['a+k', 'z+x', 'j', 'f5']) assert(ids.includes(id), `missing ${id}`)
-assert.deepEqual(model.rules().slice(3), otherRules, 'existing rules must be untouched')
+assert.deepEqual(model.rules().slice(4), otherRules, 'existing rules must be untouched')
+// A plain remap is a complex rule now (so it can be counted), passing held modifiers through like a simple one.
+const f5 = model.rules().find((r) => r.description.startsWith(`${model.TAG}F5`)).manipulators[0]
+assert.deepEqual(f5.from.modifiers, { optional: ['any'] }); assert.equal(profile.simple_modifications.length, 0)
 
 const layers = model.layers()
 assert.equal(layers.get('z').get('x').action.to, 'delete_or_backspace')

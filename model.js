@@ -80,7 +80,7 @@ export const actionText = (a) => ({ keys: a.to && combo(a.toMods ?? [], a.to), a
 
 // ---------- Studio mappings in the current scope ----------
 export function entries() {
-  const out = (app ? [] : simpleList(false)).filter((s) => s.from?.key_code).map((s) => ({ binding: { keys: [s.from.key_code], mods: [] }, action: parseTo(s.to?.[0]) }))
+  const out = (app ? [] : simpleList(false)).filter((s) => s.from?.key_code).map((s) => ({ binding: { keys: [s.from.key_code], mods: [] }, action: parseTo(s.to?.[0]), simple: true }))
   for (const r of rules()) {
     if (!isStudio(r) || !inScope(r) || !r.manipulators?.length) continue
     const s = r.manipulators.find((m) => m.from?.simultaneous)
@@ -119,8 +119,9 @@ export function set(binding, action, hold = null) {
   remove(bindingId(binding))
   const ev = toEvent(action)
   const [L, K] = binding.keys
-  const plain = !app && !hold && !K && !binding.mods.length && (action.kind === 'media' || (action.kind === 'keys' && !action.toMods?.length))
-  if (plain) return void simpleList(true).push({ from: { key_code: L }, to: [ev] })
+  // A plain key → key (or media) mapping used to go in simple_modifications; it's a complex rule now, so it
+  // can be counted (simple ones can't run a command). Any held modifiers pass through, as they did there.
+  const plain = !hold && !K && !binding.mods.length && (action.kind === 'media' || (action.kind === 'keys' && !action.toMods?.length))
   const conds = scopeConds()
   let manipulators
   if (hold && !K) {
@@ -130,7 +131,8 @@ export function set(binding, action, hold = null) {
     return void add(`${bindingLabel(binding)} → tap ${actionText(action)} · hold ${actionText(hold)}`, manipulators)
   }
   if (!K) {
-    manipulators = [{ type: 'basic', from: { key_code: L, ...(binding.mods.length ? { modifiers: { mandatory: sortMods(binding.mods) } } : {}) }, to: [ev], ...(conds.length ? { conditions: conds } : {}) }]
+    const modifiers = binding.mods.length ? { mandatory: sortMods(binding.mods) } : plain ? { optional: ['any'] } : null
+    manipulators = [{ type: 'basic', from: { key_code: L, ...(modifiers ? { modifiers } : {}) }, to: [ev], ...(conds.length ? { conditions: conds } : {}) }]
   } else {
     // Pressing L and K together turns the layer on; while L stays held, K (and any other key in the layer) does its job.
     const v = layerVariable(L) ?? `karabinder-${L}`

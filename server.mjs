@@ -77,6 +77,44 @@ function writeConfig(cfg, raw) {
   fs.renameSync(tmp, CONFIG)
 }
 
+// ---------- Usage counting ----------
+// Every Karabinder rule also runs `echo karabinder:<id> >> <log>` when it fires; /api/usage totals the log.
+// The editor never sees these events: they are stripped on read and added again on save, so rules saved
+// before counting existed get counted on their next save. Plain key → key mappings in simple_modifications
+// can't run a command, so they aren't counted until they're saved again (as complex rules).
+// ponytail: the log only grows, one short line per mapped keypress; trim it if it ever gets big.
+const USAGE = path.join(path.dirname(CONFIG), 'karabinder-usage.log')
+const LOG_RE = /^echo karabinder:([a-z0-9_+]+) >> /
+const isLog = (e) => LOG_RE.test(e?.shell_command ?? '')
+const quote = (s) => `'${s.replace(/'/g, `'\\''`)}'`
+const isStudio = (r) => r.description?.startsWith('Karabinder: ')
+function ruleId(r) {
+  const s = r.manipulators?.find(m => m.from?.simultaneous)
+  return s ? s.from.simultaneous.map(k => k.key_code).join('+') : r.manipulators?.[0]?.from?.key_code
+}
+// on = false strips the log events; on = true strips then adds one per manipulator, in the event that fires:
+// to_if_alone (a tap) and to_if_held_down, or to. A lazy modifier's `to` fires on every press, so it isn't logged.
+function withUsage(rules, on) {
+  for (const r of rules ?? []) {
+    if (!isStudio(r)) continue
+    const id = ruleId(r), log = { shell_command: `echo karabinder:${id} >> ${quote(USAGE)}` }
+    for (const m of r.manipulators ?? []) {
+      for (const k of ['to', 'to_if_alone', 'to_if_held_down']) if (m[k]) m[k] = m[k].filter(e => !isLog(e))
+      if (!on || !/^[a-z0-9_+]+$/.test(id ?? '')) continue
+      if (m.to_if_alone) { m.to_if_alone.push(log); m.to_if_held_down?.push(log) }
+      else if (m.to && !m.to.some(e => e.lazy)) m.to.push(log)
+    }
+  }
+  return rules
+}
+function usage() {
+  const out = {}
+  let text = ''
+  try { text = fs.readFileSync(USAGE, 'utf8') } catch {}
+  for (const line of text.split('\n')) { const id = line.match(/^karabinder:([a-z0-9_+]+)$/)?.[1]; if (id) out[id] = (out[id] ?? 0) + 1 }
+  return out
+}
+
 // Replace only the named profile's simple_modifications, devices and complex rules; keep everything else.
 function save(update) {
   const raw = fs.readFileSync(CONFIG, 'utf8')
@@ -86,7 +124,7 @@ function save(update) {
   if (!Array.isArray(update.simple_modifications) || !Array.isArray(update.devices) || !Array.isArray(update.rules)) throw new Error('Bad payload')
   profile.simple_modifications = update.simple_modifications
   profile.devices = update.devices
-  profile.complex_modifications = { ...(profile.complex_modifications || {}), rules: update.rules }
+  profile.complex_modifications = { ...(profile.complex_modifications || {}), rules: withUsage(update.rules, true) }
   writeConfig(cfg, raw)
 }
 
@@ -169,7 +207,9 @@ http.createServer((req, res) => {
     if (!fs.existsSync(CONFIG)) return send(res, 409, { error: `There’s no ${CONFIG} yet. Open Karabiner-Elements once so it creates it, then reopen Karabinder.` })
     if (!readJson(CONFIG, null)?.profiles) return send(res, 409, { error: `${CONFIG} isn’t a valid Karabiner config. Fix it or restore a backup from ${BACKUPS}.` })
     const pausedFrom = fs.existsSync(PAUSED_FROM) ? fs.readFileSync(PAUSED_FROM, 'utf8') : null
-    return send(res, 200, { configPath: CONFIG, config: readJson(CONFIG, null), pausedFrom, keyCodes: keyCodes(), devices: devices(), apps: [...apps().keys()].sort((a, b) => a.localeCompare(b)) })
+    const config = readJson(CONFIG, null)
+    for (const p of config.profiles) withUsage(p.complex_modifications?.rules, false)
+    return send(res, 200, { configPath: CONFIG, config, pausedFrom, keyCodes: keyCodes(), devices: devices(), apps: [...apps().keys()].sort((a, b) => a.localeCompare(b)) })
   }
   if (req.method === 'GET' && url.pathname === '/api/bundle') { // per-app mappings match the app's bundle id
     const app = apps().get(url.searchParams.get('name') || '')
@@ -182,6 +222,7 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' })
     return res.end(png)
   }
+  if (req.method === 'GET' && url.pathname === '/api/usage') return send(res, 200, usage())
   if (req.method === 'PUT' && url.pathname === '/api/state') {
     return void readBody(req).then(b => { save(b); send(res, 200, { ok: true }) }).catch(e => send(res, 400, { error: e.message }))
   }

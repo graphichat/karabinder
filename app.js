@@ -24,6 +24,8 @@ let sheetOpen = false, paneTab = null // Mapping's bottom sheet: raised or lower
 let appScope = null, pickedApps = [] // the app being edited ({ name, id }, null = all apps); apps added this session
 const IN_APP = document.documentElement.classList.contains('in-app') // set in index.html from ?app=1
 const held = new Set() // keys down right now, from the real keyboard or the mouse
+let usage = {} // binding id -> times the mapping fired, from the usage log
+let drill = null // Practice: { list, cur, t0, done, misses, total, last } while it runs (in Test)
 let pointerKey = null, cap = null
 
 // A single key can do one thing when tapped and another when held: draft.action is the slot being
@@ -174,7 +176,13 @@ function renderKeyboard() {
   renderRecipe()
 
   const hint = $('stage-hint')
-  if (mode === 'configure') {
+  if (drill) {
+    const a = drill.cur.action
+    hint.innerHTML = `<div class="drill-do"><span class="tag">Do</span>${[...sortMods(a.toMods).map((m) => GLYPHS[m]), glyph(a.to)].map((g) => kc(g, 'target')).join('')}`
+      + `${drill.misses >= 2 ? `<span class="arrow">←</span>${bindingChips(drill.cur.binding, 'bind')}` : ''}</div>`
+      + esc(drill.last ?? `Press the keys you mapped to do this. ${drill.list.length} mapping${drill.list.length === 1 ? '' : 's'} to practise`)
+  }
+  else if (mode === 'configure') {
     const b = toBinding(draft.keys), p = stage === 'mapping' && pair()
     hint.textContent = stage === 'binding'
       ? (draft.keys.length ? 'Keys in use show what they do now. Click more keys, or Set mapping' : 'Press the keys you’ll type: one key, or two together like A + F')
@@ -242,12 +250,13 @@ function renderActions() {
   const div = '<span class="divider"></span>'
   const cancel = `${div}<button class="btn quiet" data-drop title="Drop this mapping and choose other keys">Cancel</button>`
   let html
-  if (mode !== 'configure') html = `${list('Mappings')}<button class="btn btn-bind" data-configure title="Add or edit a mapping. Karabiner pauses while you do">Configure</button>`
+  if (drill) html = `<button class="btn quiet" data-skip title="Show another one">Skip</button><button class="btn btn-primary" data-stop>Stop practice</button>`
+  else if (mode !== 'configure') html = `${list('Mappings')}<button class="btn" data-practice title="Practise your key mappings against the clock">Practice</button><button class="btn btn-bind" data-configure title="Add or edit a mapping. Karabiner pauses while you do">Configure</button>`
   else if (stage === 'binding') {
     html = `<button class="btn quiet" data-clear ${draft.keys.length ? '' : 'disabled'}>Clear</button>
       <button class="btn btn-primary" data-next ${toBinding(draft.keys) ? '' : 'disabled'} title="Choose what these keys do">Set mapping</button>${div}
       ${dirty ? '<button class="btn quiet" data-cancel title="Throw away every change since Configure started and switch Karabiner back on">Discard all</button>' : ''}
-      <button class="btn btn-bind" data-done title="Save your mappings and switch Karabiner back on">Done</button>`
+      <button class="btn btn-bind" data-finish title="Save your mappings and switch Karabiner back on">Done</button>`
   } else {
     // Save is ready once there's something to save, or when an existing mapping was cleared (Save removes it).
     const p = pair(), removing = !p && draft.editing && !hasChoice() && !draft.dual
@@ -263,7 +272,7 @@ function renderActions() {
 // Configure: the mapping being made, spelled out above the keyboard: keys you press → what it does.
 function renderRecipe() {
   const el = $('recipe')
-  if (mode !== 'configure') { el.innerHTML = ''; return }
+  if (mode !== 'configure') { el.innerHTML = ''; renderRecipe.last = ''; return }
   const b = toBinding(draft.keys)
   const keys = b ? bindingChips(b, 'bind')
     : draft.keys.length ? draft.keys.map((k) => kc(glyph(k), 'bind')).join('')
@@ -368,6 +377,7 @@ function renderDrawer() {
     return `<div class="row-map ${draft.editing === e.id ? 'current' : ''}" role="button" tabindex="0" data-edit="${e.id}" title="Edit">
       <span class="from">${bindingChips(e.binding)}</span><span class="arrow">→</span>
       <span class="to"><span class="glyph">${v.glyph}</span><span>${esc(v.short)}</span>${h ? `<span class="hold" title="When held">hold</span><span class="glyph">${h.glyph}</span><span>${esc(h.short)}</span>` : ''}</span>
+      ${stats(e)}
       <button class="remove" data-remove="${e.id}" title="Remove" aria-label="Remove ${esc(model.bindingLabel(e.binding))}">−</button></div>`
   }).join('') : `<div class="list-empty">No mappings yet.<br>Turn on <b>Configure</b> to add one.</div>`
   $('drawer').querySelector('.drawer-head strong').textContent = appScope ? `Mappings in ${appScope.name}` : 'Mappings for all apps'
@@ -410,6 +420,7 @@ async function pickApp(name) {
 
 function setDrawer(open) {
   drawerOpen = open
+  if (open) api('GET', '/api/usage').then((u) => { usage = u; renderDrawer() }).catch(() => {})
   $('drawer').classList.toggle('open', open)
   $('scrim').classList.toggle('open', open)
 }
@@ -420,7 +431,7 @@ function render() {
   const sheet = mode === 'configure' && stage === 'mapping'
   if (!sheet) sheetOpen = false // the sheet only rises from More (or a tab)
   $('panel').className = !sheet ? 'panel' : sheetOpen ? 'panel sheet open' : 'panel sheet-hidden'
-  document.body.dataset.mode = sheet ? 'mapping' : mode
+  document.body.dataset.mode = sheet ? 'mapping' : drill ? 'drill' : mode
   $('profile').disabled = mode === 'configure'
   $('profile').parentElement.title = mode === 'configure' ? 'Press Done first to switch profiles' : 'The Karabiner profile you are editing'
   renderKeyboard(); renderStage(); renderPanel(); renderDrawer()
@@ -558,6 +569,62 @@ function toast(text, withUndo = false) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), withUndo ? 5000 : 2400)
 }
 
+// ---------- Practice: it shows what a mapping does, you press the keys you mapped to it, timed ----------
+// Karabiner is on, so the page receives the mapping's output (F10 → B arrives as B) and checks that.
+// Only key mappings: the page never sees an app open or a command run, and a hold can't be told from a tap.
+// Window shortcuts (⌘W, ⌘Q…) would act on this window or the system first, so they're left out too.
+// It can't tell typing B yourself from pressing F10; it times recall, it doesn't police it.
+const NO_DRILL = ['q', 'w', 'h', 'm', 'tab', 'spacebar', 'grave_accent_and_tilde']
+const drillable = (e) => e.action.kind === 'keys' && e.action.to && !e.hold && !isModifierKey(e.action.to) && !e.action.toMods.includes('fn')
+  && !(e.action.toMods.includes('command') && NO_DRILL.includes(e.action.to))
+const drillKey = () => `karabinder-practice:${profile.name}`
+const practiced = () => { try { return JSON.parse(localStorage.getItem(drillKey())) ?? {} } catch { return {} } }
+const secs = (ms) => `${(ms / 1000).toFixed(2)}s`
+const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
+function startDrill() {
+  const list = model.entries().filter(drillable)
+  if (!list.length) return toast('Practice needs a mapping that types keys, like Caps Lock → Esc')
+  drill = { list, done: 0, total: 0, last: null }
+  nextPrompt()
+}
+function nextPrompt() {
+  const pool = drill.list.length > 1 ? drill.list.filter((e) => e !== drill.cur) : drill.list
+  drill.cur = pool[Math.floor(Math.random() * pool.length)]
+  drill.misses = 0; drill.t0 = performance.now()
+  render()
+}
+function drillPress(e, code) {
+  if (!code || e.repeat || isModifierKey(code) || code === 'caps_lock') return
+  const a = drill.cur.action
+  const mods = [['control', e.ctrlKey], ['option', e.altKey], ['shift', e.shiftKey], ['command', e.metaKey]].filter(([, on]) => on).map(([m]) => m)
+  if (code !== a.to || !same(mods, sortMods(a.toMods))) {
+    drill.misses++
+    drill.last = `Not that one${drill.misses >= 2 ? ': the keys are shown above' : ''}. Try again`
+    return render()
+  }
+  const ms = performance.now() - drill.t0, all = practiced(), mine = all[drill.cur.id] ?? []
+  const before = mine.length ? ` · your average ${secs(avg(mine.slice(-5)))}` : ''
+  all[drill.cur.id] = [...mine, Math.round(ms)].slice(-50)
+  localStorage.setItem(drillKey(), JSON.stringify(all))
+  drill.done++; drill.total += ms
+  drill.last = `${model.bindingLabel(drill.cur.binding)} ✓ ${secs(ms)}${before}`
+  nextPrompt()
+}
+function stopDrill() {
+  const d = drill
+  drill = null
+  render()
+  if (d.done) toast(`${d.done} done in ${secs(d.total)}, ${secs(d.total / d.done)} each. Open Mappings to see each one's trend`)
+}
+// The drawer's numbers: how often a mapping fired, and its practice time (first 5 tries → last 5).
+function stats(e) {
+  const n = usage[e.id], t = practiced()[e.id]
+  const uses = e.simple ? '<span class="stat" title="Simple remaps aren’t counted. Save it again to start counting">–</span>'
+    : `<span class="stat" title="Times used since counting started">${n ?? 0}×</span>`
+  const trend = t?.length ? `<span class="stat" title="Practice: average of your first 5 tries → your last 5">${t.length > 5 ? `${secs(avg(t.slice(0, 5)))} → ` : ''}${secs(avg(t.slice(-5)))}</span>` : ''
+  return trend + uses
+}
+
 // ---------- Undo (the last change since the last save) ----------
 function snapshot() { undoState = { profile: structuredClone(profile), dirty } }
 function undo() {
@@ -606,7 +673,10 @@ document.addEventListener('click', (e) => {
   }
   if ('configure' in d) return void setMode(mode === 'configure' ? 'test' : 'configure')
   if ('save' in d) return saveOne()
-  if ('done' in d) return void setMode('test')
+  if ('finish' in d) return void setMode('test')
+  if ('practice' in d) return startDrill()
+  if ('skip' in d) { drill.last = 'Skipped.'; return nextPrompt() }
+  if ('stop' in d) return stopDrill()
   if ('drop' in d) return resetDraft()
   if ('cancel' in d) return void setMode('test', { discard: true })
   if ('drawer' in d) return setDrawer(!drawerOpen)
@@ -650,6 +720,7 @@ document.addEventListener('pointerup', () => { if (pointerKey) { held.delete(poi
 
 document.addEventListener('keydown', (e) => {
   const code = toKeyCode(e.code), inField = e.target.closest?.('input, textarea, select')
+  if (drill) { e.preventDefault(); e.stopPropagation(); return drillPress(e, code) }
   if (e.metaKey && !e.shiftKey && e.code === 'KeyZ' && undoState && !inField) { e.preventDefault(); e.stopPropagation(); return undo() }
   if (mode === 'configure') {
     if (inField) return
