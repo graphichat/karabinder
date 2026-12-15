@@ -18,7 +18,7 @@ body:
     attributes:
       label: Karabinder version
       description: Finder › Applications › Karabinder › Get Info
-      placeholder: "1.1.1"
+      placeholder: "1.2.0"
     validations:
       required: true
   - type: input
